@@ -94,3 +94,7 @@ With React, Next.js, Vue, Svelte or Astro, import the files in `assets/kit/` ins
 - The scripts need Node 22 or newer. The checker, and turning photos into pixels or dots, also need Chrome, Edge or Chromium.
 - It has been tested in Chrome. Safari, Firefox and real phones have not been checked yet.
 - `studio.html` is built from `assets/`. After a change there, run `node scripts/bundle.mjs --studio`.
+
+## License
+
+[MIT](LICENSE)
