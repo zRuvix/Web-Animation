@@ -1,0 +1,2891 @@
+<!doctype html>
+<!-- Built by scripts/bundle.mjs --studio. Edit the files in assets/studio and assets/kit instead. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Animation studio</title>
+<style id="style"></style>
+<style>/*
+ * Entrances, small touches and the loader's shell. Load style.css first.
+ * Entrances only say where an element comes FROM; it always lands on the
+ * page's own design, so nothing here changes how the finished page looks.
+ */
+.wa-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; user-select: none; }
+.wa-word { display: inline-block; white-space: nowrap; }
+.wa-letter { display: inline-block; }
+
+/* Digit wheels */
+.wa-roll { display: inline-flex; font-variant-numeric: tabular-nums; }
+.wa-wheel { display: inline-block; height: 1lh; overflow: clip; white-space: pre; }
+.wa-strip { display: block; height: 1lh; transform: translateY(calc(var(--digit) * -1lh)); }
+.wa-wheel[data-char]::before { content: attr(data-char); }
+.wa-strip::before { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; white-space: pre; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Waiting for their turn. The class comes from the head snippet, so without scripts everything shows. */
+  .wa-js [data-wa]:not([data-wa-on]),
+  .wa-js [data-wa-each]:not([data-wa-spread]) > * { opacity: 0; }
+
+  [data-wa-on] {
+    --t: calc(725ms * var(--wa-speed));
+    --d: var(--wa-delay, 0ms);
+  }
+
+  /* Whole elements */
+  [data-wa-on][data-wa="rise"] { animation: wa-rise var(--t) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="slide"] { animation: wa-slide var(--t) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="flip"] { animation: wa-flip calc(var(--t) * 1.1) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="stand"] { transform-origin: 50% 100%; animation: wa-stand calc(var(--t) * 1.25) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="drop"] { transform-origin: 50% 0; animation: wa-drop var(--t) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="swing"] { transform-origin: 0 50%; animation: wa-swing calc(var(--t) * 1.2) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="tumble"] { animation: wa-tumble calc(var(--t) * 1.2) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="deal"] { animation: wa-deal calc(var(--t) * 1.1) var(--wa-glide) var(--d) backwards; }
+  [data-wa-on][data-wa="stamp"] { animation: wa-stamp calc(var(--t) * .8) var(--wa-spring) var(--d) backwards; }
+  [data-wa-on][data-wa="open"] { animation: wa-open var(--t) var(--wa-glide) var(--d) backwards; }
+  [data-wa-on][data-wa="unroll"] { animation: wa-unroll calc(var(--t) * 1.2) var(--wa-glide) var(--d) backwards; }
+  [data-wa-on][data-wa="line"] { transform-origin: 0 50%; animation: wa-line calc(var(--t) * 1.2) var(--wa-glide) var(--d) backwards; }
+
+  /* Text */
+  [data-wa="letters"] .wa-letter, [data-wa="words"] .wa-letter { transform-origin: 0 80%; }
+  [data-wa-on]:is([data-wa="letters"], [data-wa="words"]) .wa-letter { animation: wa-letter var(--t) var(--wa-spring) calc(var(--d) + var(--i) * var(--wa-step) * .6) backwards; }
+  [data-wa-on] .wa-whole { animation: wa-fade calc(var(--t) * .7) ease-out calc(var(--d) + var(--i) * var(--wa-step) * .6) backwards; }
+  [data-wa-on][data-wa="flap"] .wa-letter { transform-origin: 50% 55%; animation: wa-flap calc(var(--t) * .85) var(--wa-spring) calc(var(--d) + var(--i) * var(--wa-step) * .85) backwards; }
+
+  /* Many small parts: a calendar, a pixel grid, a bar of dots. --at is 0 to 1 across the group. */
+  [data-wa-on][data-wa="wave"] > * { animation: wa-cell calc(var(--t) * .75) ease-in-out calc(var(--d) + var(--at, 0) * 1400ms * var(--wa-speed)) backwards; }
+
+  /* Numbers count up from zero, then turn wheel by wheel whenever they change. */
+  .wa-strip { transition: transform calc(620ms * var(--wa-speed)) var(--wa-spring); }
+  [data-wa-on][data-wa="roll"] .wa-strip { animation: wa-roll calc(var(--t) * 2.1) var(--wa-glide) var(--d) backwards; }
+
+  /* Small touches */
+  .wa-coin:is(:hover, :focus-visible) { transform: perspective(420px) rotateY(360deg); transition: transform calc(900ms * var(--wa-speed)) var(--wa-spring); }
+  .wa-press { transition: transform calc(260ms * var(--wa-speed)) var(--wa-spring); }
+  .wa-press:active { transform: scale(.96); transition-duration: 80ms; }
+  .wa-swap > span { transition: transform calc(420ms * var(--wa-speed)) var(--wa-glide); }
+  .wa-under::after { transition: scale calc(420ms * var(--wa-speed)) var(--wa-glide); }
+}
+
+/* A label whose second copy rolls up on hover: <a class="wa-swap"><span data-text="Work">Work</span></a> */
+.wa-swap { display: inline-block; overflow: clip; }
+.wa-swap > span { display: inline-block; position: relative; }
+.wa-swap > span::after { content: attr(data-text) / ""; position: absolute; left: 0; top: 100%; }
+.wa-swap:is(:hover, :focus-visible) > span { transform: translateY(-100%); }
+/* A line that enters from the left and leaves to the right. */
+.wa-under { position: relative; }
+.wa-under::after { content: ""; position: absolute; inset: auto 0 -.12em; height: 1px; background: currentColor; scale: 0 1; transform-origin: 100% 50%; }
+.wa-under:is(:hover, :focus-visible)::after { scale: 1 1; transform-origin: 0 50%; }
+
+/* Arrived by in-app navigation: already there. */
+[data-wa-instant], [data-wa-instant] * { animation: none !important; }
+
+@keyframes wa-fade { from { opacity: 0; } }
+@keyframes wa-rise { from { opacity: 0; transform: translateY(var(--wa-travel)); } }
+@keyframes wa-slide { from { opacity: 0; transform: translateX(calc(var(--wa-side, -1) * min(var(--wa-travel) * 1.6, 4vw))); } }
+@keyframes wa-flip { from { transform: perspective(420px) rotateY(-90deg); } }
+@keyframes wa-stand { from { opacity: 0; transform: perspective(900px) rotateX(-88deg); } }
+@keyframes wa-drop { from { opacity: 0; transform: perspective(500px) rotateX(-88deg); } }
+@keyframes wa-swing { from { opacity: 0; transform: perspective(1100px) rotateY(68deg); } }
+@keyframes wa-tumble {
+  from { opacity: 0; transform: perspective(1200px) translateY(calc(var(--wa-travel) * 3)) rotateX(calc(38deg * var(--wa-tilt))) rotateY(calc(var(--wa-side, -1) * 46deg * var(--wa-tilt))) rotate(calc(var(--wa-side, -1) * 9deg * var(--wa-tilt))); }
+}
+@keyframes wa-deal {
+  from { opacity: 0; transform: translate(-18%, calc(var(--wa-travel) * 4)) rotate(calc(-22deg * var(--wa-tilt))); }
+  30% { opacity: 1; }
+}
+@keyframes wa-stamp { from { opacity: 0; transform: scale(1.5) rotate(calc(-7deg * var(--wa-tilt))); } }
+@keyframes wa-open {
+  from { opacity: 0; clip-path: inset(0 50% round var(--wa-round, 0px)); }
+  15% { opacity: 1; }
+  to { clip-path: inset(0 0 round var(--wa-round, 0px)); }
+}
+@keyframes wa-unroll { from { clip-path: inset(0 0 100%); transform: translateY(calc(var(--wa-travel) * -.6)); } to { clip-path: inset(0); } }
+@keyframes wa-line { from { transform: scaleX(0); } }
+@keyframes wa-letter { from { opacity: 0; transform: translate(.2em, .77em) rotate(calc(15.8deg * var(--wa-tilt))); } }
+@keyframes wa-flap { from { opacity: 0; transform: perspective(3em) rotateX(-92deg); } 4% { opacity: 1; } }
+@keyframes wa-flap-out { 95% { opacity: 1; } to { opacity: 0; transform: perspective(3em) rotateX(90deg); } }
+@keyframes wa-cell { from { opacity: 0; transform: scaleY(-1); } 50% { opacity: 1; transform: scaleY(0); } }
+@keyframes wa-roll { from { transform: translateY(0); } }
+
+/* Theme and view switch (view.js) */
+.wa-origin { position: fixed; width: 1px; height: 1px; pointer-events: none; view-transition-name: wa-origin; }
+[data-wa-switch]::view-transition-group(wa-origin) { animation: none; visibility: hidden; }
+[data-wa-switch]::view-transition-old(root), [data-wa-switch]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Loader shell (loader.js) */
+.wa-loading::before { content: ""; position: fixed; inset: 0; z-index: 2147482000; background: var(--wa-bg); }
+.wa-locked, .wa-locked body { overflow: hidden; }
+.wa-loader { position: fixed; inset: 0; z-index: 2147483000; color: var(--wa-ink); cursor: default; }
+.wa-loader > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wa-loader[data-phase="opening"] { pointer-events: none; }
+.wa-stage { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--wa-font, inherit); font-weight: var(--wa-weight, 700); }
+.wa-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wa-words { position: absolute; inset: calc(50% + min(24vh, 190px)) 0 auto; display: grid; justify-items: center; font: var(--wa-weight, 700) clamp(18px, 2.4vw, 26px)/1.2 var(--wa-font, inherit); }
+.wa-words[data-with="pixels"] { inset: auto 0 calc(50% - 22px); font-size: clamp(38px, 7vw, 66px); letter-spacing: -.02em; }
+.wa-words > span { grid-area: 1 / 1; white-space: nowrap; }
+.wa-words .wa-letter { transform-origin: 50% 55%; animation: wa-flap calc(420ms * var(--wa-speed)) var(--wa-spring) calc(85ms + var(--i) * 12ms) both; }
+.wa-words .wa-leave .wa-letter { animation: wa-flap-out 90ms ease-in calc(var(--i) * 12ms) both; }
+
+.wa-count { display: flex; font-size: clamp(88px, 22vw, 260px); line-height: 1; font-variant-numeric: tabular-nums lining-nums; overflow: clip; }
+.wa-count .wa-wheel { height: 1em; }
+.wa-count .wa-strip { height: 1em; line-height: 1; transform: translateY(calc(var(--digit) * -1em)); }
+
+.wa-board { display: flex; gap: .07em; font-size: min(15vw, 104px, 84vw / var(--count)); line-height: 1.3; }
+.wa-cell { position: relative; width: .86em; height: 1.3em; perspective: 5em; }
+.wa-gap { width: .4em; visibility: hidden; }
+.wa-half { position: absolute; inset: 0; display: grid; justify-items: center; background: var(--wa-line); border-radius: calc(var(--wa-corner) * .4em); backface-visibility: hidden; }
+.wa-top { clip-path: inset(0 0 calc(50% + .5px)); }
+.wa-low { clip-path: inset(calc(50% + .5px) 0 0); }
+
+.wa-draw svg { display: block; width: min(38vw, 190px); height: auto; max-height: 40vh; overflow: visible; }
+
+.wa-pile { position: relative; width: min(44vw, 230px); aspect-ratio: 4 / 5; }
+.wa-sheet { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; font-size: min(14vw, 72px); background: var(--wa-bg); border: 1px solid var(--wa-soft); border-radius: calc(var(--wa-corner) * 40px); }
+.wa-sheet img { width: 100%; height: 100%; object-fit: cover; }
+
+.wa-fill { position: relative; font-size: min(26vw, 190px, 150vw / var(--count)); line-height: 1.25; white-space: nowrap; }
+.wa-fill-empty { color: var(--wa-line); }
+.wa-fill-full { position: absolute; inset: 0; }
+
+.wa-track { --size: min(13vw, 76px); position: relative; width: var(--size); height: var(--size); }
+.wa-track::before, .wa-track::after { content: ""; position: absolute; top: 100%; right: 0; width: calc(var(--size) * (var(--steps, 8) + 1)); height: 2px; background: var(--wa-line); }
+.wa-track::after { background: var(--wa-ink); right: auto; left: calc(var(--size) * var(--steps, 8) * -1); transform-origin: 0 50%; transform: scaleX(calc((var(--done, 0) * var(--steps, 8) + 1) / (var(--steps, 8) + 1))); transition: transform 230ms linear; }
+.wa-block { position: absolute; inset: 0; display: grid; place-items: center; background: var(--wa-ink); color: var(--wa-bg); font-size: calc(var(--size) * .62); line-height: 1; border-radius: calc(var(--wa-corner) * 18px); }
+
+.wa-dominoes { display: flex; gap: min(4.4vw, 22px); }
+.wa-domino { width: min(2.4vw, 11px); height: min(18vw, 88px); background: var(--wa-ink); border-radius: calc(var(--wa-corner) * 8px); transform-origin: 100% 100%; }
+
+.wa-mosaic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: min(56vw, 246px); aspect-ratio: 1; transition: gap 420ms var(--wa-glide); }
+.wa-mosaic[data-whole] { gap: 0; }
+.wa-tile { background-color: var(--wa-line); background-size: 400% 400%; border-radius: calc(var(--wa-corner) * 18px); transition: border-radius 420ms var(--wa-glide), scale 420ms var(--wa-glide); }
+.wa-tile[data-face] { background-color: transparent; background-image: var(--picture, linear-gradient(var(--wa-ink), var(--wa-ink))); }
+.wa-mosaic[data-whole] .wa-tile { border-radius: 0; scale: 1.01; }
+
+.wa-drum { position: relative; height: 1.2em; width: 100%; font-size: min(13vw, 92px, 130vw / var(--count)); line-height: 1.2; transform-style: preserve-3d; perspective: 7em; }
+.wa-face { position: absolute; inset: 0; text-align: center; white-space: nowrap; transform-origin: 50% 50% -.001em; backface-visibility: hidden; }
+
+/* Click transitions (moves.js) */
+.wa-air { position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; z-index: 2147481000; }
+.wa-air::backdrop { display: none; }
+.wa-air > * { will-change: transform; }
+.wa-turn { position: fixed; inset: 0; z-index: 2147483000; color: var(--wa-ink); }
+.wa-turn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+<style>:root { --wa-font: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Arial Narrow", sans-serif; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; display: grid; grid-template-columns: 268px minmax(0, 1fr); background: var(--wa-bg); color: var(--wa-ink); font: 15px/1.45 var(--wa-font); }
+h1, h2, h3, p, ul, figure, fieldset { margin: 0; padding: 0; border: 0; }
+h1 { font-size: 21px; line-height: 1.1; }
+h2 { font-size: 30px; line-height: 1.1; margin-bottom: 18px; }
+legend { padding: 0; margin-bottom: 8px; }
+legend, label, .says, figcaption, code, #entrances > p, #transitions > p { color: color-mix(in srgb, var(--wa-ink) 72%, var(--wa-bg)); font-size: 14px; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+button, input { font: inherit; color: inherit; }
+button, input[type="text"], .file span { min-height: 38px; padding: 0 14px; border: 1px solid var(--wa-soft); border-radius: calc(var(--wa-corner) * 32px); background: transparent; }
+button, .file span { cursor: pointer; }
+button:hover, .file:hover span { background: var(--wa-line); }
+button[aria-pressed="true"], .play, .play:hover { background: var(--wa-ink); color: var(--wa-bg); border-color: var(--wa-ink); }
+:is(button, a, input):focus-visible, .file:focus-within span { outline: 2px solid var(--wa-ink); outline-offset: 2px; }
+input[type="range"] { width: 100%; accent-color: var(--wa-ink); }
+
+.rail { position: sticky; top: 0; height: 100dvh; overflow-y: auto; padding: 26px 22px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--wa-line); }
+.moods { display: flex; flex-wrap: wrap; gap: 6px; }
+.moods button { min-height: 32px; padding: 0 10px; }
+.says { min-height: 3em; }
+.colors { display: flex; gap: 12px; align-items: end; }
+.makerRow { align-items: center; }
+.colors label { display: grid; gap: 4px; }
+input[type="color"] { width: 54px; height: 34px; padding: 2px; border: 1px solid var(--wa-soft); border-radius: calc(var(--wa-corner) * 32px); background: none; cursor: pointer; }
+.swap { min-height: 34px; padding: 0 10px; }
+.slide { display: grid; grid-template-columns: 1fr auto; }
+.slide input { grid-column: 1 / -1; }
+.slide output { font-variant-numeric: tabular-nums; }
+.curves svg { display: block; width: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; }
+.curves .mark { stroke: var(--wa-line); stroke-width: 1; }
+.curves figcaption { display: grid; grid-template-columns: 54% 1fr; }
+
+main { padding: 30px clamp(20px, 5vw, 72px) 90px; display: grid; gap: 74px; max-width: 1180px; }
+.loaderForm { display: grid; gap: 20px; }
+.choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.loaderRow, .makerRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.makerRow { align-items: center; }
+.loaderRow label { display: grid; gap: 6px; }
+.play { min-width: 150px; min-height: 46px; }
+.loaderRow .copy { min-height: 46px; }
+.file { position: relative; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.file span { display: inline-flex; align-items: center; max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--wa-ink); font-size: 15px; }
+
+.demos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr)); gap: 14px; margin-top: 16px; }
+.demo { display: grid; grid-template-rows: auto 1fr auto; gap: 16px; align-items: center; min-height: 290px; padding: 18px; border: 1px solid var(--wa-line); border-radius: calc(var(--wa-corner) * 44px); }
+.demo header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+h3 { font-size: 19px; line-height: 1.2; }
+.demo .picks button, .demo button { min-height: 34px; padding: 0 12px; }
+.demo ul { list-style: none; }
+.shop { display: grid; grid-template-columns: 104px 1fr auto; gap: 14px; align-items: center; }
+.shop > div { display: grid; gap: 3px; justify-items: start; }
+.shop .add { margin-top: 8px; }
+.shop .bag { align-self: start; }
+.product { width: 104px; height: 104px; padding: 16px; background: var(--wa-line); border-radius: calc(var(--wa-corner) * 40px); }
+.product svg { display: block; width: 100%; height: 100%; }
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.demo .shot { display: grid; gap: 8px; padding: 8px 8px 10px; min-height: 0; background: var(--wa-line); border: 0; text-align: left; border-radius: calc(var(--wa-corner) * 32px); }
+.shot svg, .sheetArt svg { display: block; width: 100%; height: auto; }
+.sheet { width: min(92vw, 520px); padding: 22px; border: 0; background: var(--wa-line); color: var(--wa-ink); border-radius: calc(var(--wa-corner) * 60px); }
+.sheet::backdrop { background: color-mix(in srgb, var(--wa-ink) 45%, transparent); }
+.sheet h3 { margin: 18px 0 6px; font-size: 27px; text-transform: capitalize; }
+.sheet button { margin-top: 18px; }
+.shot span { text-transform: capitalize; }
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-self: start; }
+.lists ul { display: grid; gap: 7px; margin-top: 8px; align-content: start; min-height: 164px; }
+.lists button { width: 100%; text-align: left; background: var(--wa-bg); }
+.lists .done button { background: var(--wa-ink); color: var(--wa-bg); }
+.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-self: center; min-height: 104px; align-content: start; }
+.tiles li { display: grid; place-items: center; height: 48px; font-size: 20px; font-weight: 700; border-radius: calc(var(--wa-corner) * 32px); background: color-mix(in srgb, var(--wa-ink) calc(var(--n) * 7%), var(--wa-line)); }
+.tiles li[hidden] { display: none; }
+.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.plans > div { display: grid; padding: 14px 12px; background: var(--wa-line); border-radius: calc(var(--wa-corner) * 32px); }
+.plans > .year { background: var(--wa-ink); color: var(--wa-bg); }
+.plans b { font-size: 30px; line-height: 1.25; }
+.menus { position: relative; display: flex; gap: 10px; align-self: start; min-height: 158px; align-items: start; }
+.menuBox { position: relative; }
+.menu { position: absolute; top: calc(100% + 6px); left: 0; display: grid; width: 150px; padding: 6px; background: var(--wa-ink); color: var(--wa-bg); border-radius: calc(var(--wa-corner) * 36px); }
+.menu[hidden], .note[hidden] { display: none; }
+.menu span { padding: 6px 10px; }
+.note { position: absolute; right: 0; bottom: 0; padding: 10px 16px; background: var(--wa-line); border-radius: calc(var(--wa-corner) * 36px); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 16px; }
+.sample { display: grid; grid-template-rows: 128px auto; min-height: 0; padding: 0 0 12px; text-align: left; border-color: var(--wa-line); overflow: hidden; }
+.sample:hover { background: none; border-color: var(--wa-soft); }
+.sample > span { display: grid; place-items: center; min-width: 0; }
+.sample > code { padding: 0 14px; }
+.face { display: block; width: 62px; height: 62px; border-radius: calc(var(--wa-corner) * 62px); background: conic-gradient(var(--wa-ink) 25%, var(--wa-soft) 0 50%, var(--wa-ink) 0 75%, var(--wa-soft) 0); }
+.bar { display: block; width: 74%; height: 62px; background: linear-gradient(var(--wa-bg), var(--wa-bg)) 14px 16px / 45% 7px no-repeat, linear-gradient(var(--wa-soft), var(--wa-soft)) 14px 34px / 70% 5px no-repeat, var(--wa-ink); border-radius: calc(var(--wa-corner) * 32px); --wa-round: calc(var(--wa-corner) * 32px); }
+.rule { display: block; width: 74%; height: 2px; background: var(--wa-ink); }
+.say { padding: 0 12px; text-align: center; font-size: 25px; font-weight: 700; line-height: 1.15; }
+.cells { display: grid; grid-template-columns: repeat(14, 7px); gap: 2.5px; }
+.cells i { width: 7px; height: 7px; border-radius: calc(var(--wa-corner) * 7px); background: color-mix(in srgb, var(--wa-ink) calc(var(--v) * 1%), var(--wa-bg)); }
+.rows { display: grid; gap: 7px; width: 70%; }
+.rows i { height: 15px; background: var(--wa-ink); border-radius: calc(var(--wa-corner) * 15px); }
+
+.touches { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 26px 12px; }
+.touches > div { display: grid; grid-template-rows: 74px auto; justify-items: start; align-items: center; }
+.tile { padding: 0; border: 0; min-height: 0; background: none !important; }
+.word { color: inherit; font-size: 24px; font-weight: 700; text-decoration: none; line-height: 1.3; }
+.pill { min-height: 44px; padding: 0 20px; }
+
+.maker { display: grid; gap: 12px; }
+.maker + .maker, .maker + .pair, .pair + .maker { margin-top: 40px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 40px 28px; margin-top: 40px; }
+.pair .maker { margin: 0; align-content: start; }
+.scene svg { display: block; width: 100%; }
+.pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pictures > span { aspect-ratio: 1; }
+.pictures svg { display: block; width: 100%; height: 100%; }
+.pictures .dither { background: var(--wa-ink); mask: center / cover no-repeat; }
+.pattern { aspect-ratio: 2; background: var(--wa-ink); }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.makerRow .file { display: flex; gap: 8px; align-items: center; }
+.sounds { align-items: center; }
+.told { position: fixed; left: 50%; bottom: 24px; padding: 10px 18px; background: var(--wa-ink); color: var(--wa-bg); border-radius: calc(var(--wa-corner) * 32px); translate: -50% 0; opacity: 0; pointer-events: none; transition: opacity 200ms; z-index: 5; }
+.told[data-on] { opacity: 1; }
+@media (max-width: 820px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--wa-line); }
+  .says { min-height: 0; }
+}
+</style>
+</head>
+<body>
+<aside class="rail" aria-label="Style">
+  <h1>Web Animation</h1>
+  <fieldset class="moods"><legend>Character</legend></fieldset>
+  <p class="says"></p>
+  <div class="colors">
+    <label>Paper <input type="color" name="bg"></label>
+    <label>Ink <input type="color" name="ink"></label>
+    <button type="button" class="swap" aria-label="Swap paper and ink">Swap</button>
+  </div>
+  <label class="slide">Bounce <output></output><input type="range" name="bounce" min="0" max="1.2" step=".05"></label>
+  <label class="slide">Slowness <output></output><input type="range" name="speed" min=".5" max="2" step=".05"></label>
+  <label class="slide">Tilt <output></output><input type="range" name="tilt" min="0" max="2" step=".1"></label>
+  <label class="slide">Roundness <output></output><input type="range" name="corner" min="0" max=".5" step=".05"></label>
+  <figure class="curves">
+    <svg viewBox="0 0 200 92" aria-hidden="true"><path class="mark" d="M0 26H92M108 26H200"/><path class="spring"/><path class="glide"/></svg>
+    <figcaption><span>arriving</span><span>crossing</span></figcaption>
+  </figure>
+  <button type="button" class="copy" data-copy="style">Copy style.css</button>
+</aside>
+<main>
+  <section id="loaders">
+    <h2>Loader</h2>
+    <div class="loaderForm">
+      <fieldset class="choice" data-name="indicator"><legend>While it loads</legend></fieldset>
+      <fieldset class="choice" data-name="exit"><legend>How it opens</legend></fieldset>
+      <div class="loaderRow">
+        <label>Name <input type="text" name="text" value="Orbit" maxlength="12" autocomplete="off"></label>
+        <label>Changing words <input type="text" name="words" value="Hello, Bonjour, नमस्ते, Ciao, こんにちは" autocomplete="off"></label>
+        <label class="file">Picture or logo <input type="file" name="picture" accept="image/*"><span>Choose a file</span></label>
+      </div>
+      <div class="loaderRow">
+        <button type="button" class="play wa-press">Play loader</button>
+        <button type="button" class="copy" data-copy="loader">Copy code</button>
+      </div>
+    </div>
+  </section>
+  <section id="transitions">
+    <h2>Transitions</h2>
+    <p>Press things. Everything lands in its real place.</p>
+    <div class="demos">
+      <article class="demo" id="shop">
+        <header><h3>Into the bag</h3><code>flyTo()</code></header>
+        <div class="shop"><figure class="product" aria-label="A mug"></figure><div><b>Enamel mug</b><span>$18</span><button type="button" class="add wa-press">Add to bag</button></div><button type="button" class="bag" aria-label="Bag">Bag <span class="bagCount">0</span></button></div>
+        <div class="picks" data-pick="how"></div>
+      </article>
+      <article class="demo" id="gallery">
+        <header><h3>Card to page</h3><code>openCard()</code></header>
+        <div class="shots"></div>
+        <div class="picks" data-pick="open"></div>
+      </article>
+      <article class="demo" id="lists">
+        <header><h3>Between lists</h3><code>rearrange()</code></header>
+        <div class="lists"><div><b>To do</b><ul class="todo"><li><button type="button">Book the van</button></li><li><button type="button">Print labels</button></li><li><button type="button">Call Mina</button></li></ul></div><div><b>Done</b><ul class="done"><li><button type="button">Order boxes</button></li></ul></div></div>
+      </article>
+      <article class="demo" id="sort">
+        <header><h3>Sort and filter</h3><code>rearrange()</code></header>
+        <ul class="tiles"></ul>
+        <div class="makerRow"><button type="button" data-sort="shuffle">Shuffle</button><button type="button" data-sort="order">In order</button><button type="button" data-sort="odd">Odd only</button></div>
+      </article>
+      <article class="demo" id="prices">
+        <header><h3>The other side</h3><code>flipTo()</code></header>
+        <div class="plans"><div><span>Solo</span><b>$9</b><small>a month</small></div><div><span>Team</span><b>$29</b><small>a month</small></div><div><span>Studio</span><b>$79</b><small>a month</small></div></div>
+        <div class="makerRow"><button type="button" class="yearly" aria-pressed="false">Pay yearly</button></div>
+      </article>
+      <article class="demo" id="menus">
+        <header><h3>In and out</h3><code>comeIn() goOut()</code></header>
+        <div class="menus"><div class="menuBox"><button type="button" class="menuButton" aria-expanded="false">Menu</button><div class="menu" hidden><span>Work</span><span>About</span><span>Contact</span></div></div><button type="button" class="noteButton">Send</button><p class="note" hidden>Message sent</p></div>
+        <div class="picks" data-pick="kind"></div>
+      </article>
+      <article class="demo" id="page">
+        <header><h3>Page change</h3><code>turnPage()</code></header>
+        <p>Closes and opens with the opening picked above.</p>
+        <div class="makerRow"><button type="button" class="turn wa-press">Turn the page</button></div>
+      </article>
+    </div>
+    <dialog class="sheet" aria-label="Picture"><div class="sheetArt"></div><h3></h3><p>This is the same card, turned over. Close it and it goes back to its place.</p><button type="button" class="closeSheet">Close</button></dialog>
+  </section>
+  <section id="entrances">
+    <h2>Entrances</h2>
+    <p>Click one to play it again.</p>
+    <div class="grid"></div>
+  </section>
+  <section id="touches">
+    <h2>Small touches</h2>
+    <div class="touches">
+      <div><button type="button" class="tile wa-coin" aria-label="Coin sample"><i class="face"></i></button><code>wa-coin</code></div>
+      <div><button type="button" class="pill wa-press">Press me</button><code>wa-press</code></div>
+      <div><a href="#touches" class="word wa-swap"><span data-text="Projects">Projects</span></a><code>wa-swap</code></div>
+      <div><a href="#touches" class="word wa-under">Read more</a><code>wa-under</code></div>
+      <div><button type="button" class="pill number wa-press"><span class="total">1,204</span></button><code>rollNumber()</code></div>
+      <div><button type="button" class="pill night wa-press">Swap theme</button><code>openFrom()</code></div>
+    </div>
+  </section>
+  <section id="assets">
+    <h2>Assets</h2>
+    <div class="maker">
+      <figure class="scene"></figure>
+      <div class="makerRow"><span class="picks" data-pick="scene"></span><button type="button" data-do="shuffle">New one</button><button type="button" data-do="saveScene">Save SVG</button></div>
+    </div>
+    <div class="pair">
+      <div class="maker">
+        <figure class="pictures"><span class="pixels"></span><span class="dither"></span></figure>
+        <div class="makerRow"><label class="file">Your picture <input type="file" name="source" accept="image/*"><span>Choose a file</span></label><button type="button" data-do="savePixels">Save pixels</button><button type="button" data-do="saveDither">Save dots</button></div>
+      </div>
+      <div class="maker">
+        <figure class="pattern"></figure>
+        <div class="makerRow"><span class="picks" data-pick="pattern"></span><button type="button" data-do="savePattern">Save SVG</button></div>
+      </div>
+    </div>
+    <div class="maker"><div class="makerRow sounds"><span>Sounds</span></div></div>
+  </section>
+</main>
+<div class="told" role="status"></div>
+<script>// The motion language in numbers. style.css holds the same curves for CSS.
+
+const clamp = value => Math.min(1, Math.max(0, value));
+
+/** Progress of `t` through the window from `a` to `b`, 0 to 1. */
+const span = (t, a, b) => clamp((t - a) / (b - a));
+
+/** Slow start, fast middle, slow landing: for anything crossing the screen. */
+function glide(x, steep = 2.65) {
+  const t = clamp(x);
+  return t ** steep / (t ** steep + (1 - t) ** steep);
+}
+
+/** The moment `glide` reaches `value`. */
+function whenGlide(value, steep = 2.65) {
+  const v = clamp(value);
+  if (v === 0 || v === 1) return v;
+  const ratio = (v / (1 - v)) ** (1 / steep);
+  return ratio / (1 + ratio);
+}
+
+/** Mixes two [r, g, b] colours into a CSS colour. */
+const mix = (a, b, amount) =>
+  `rgb(${a.map((value, i) => Math.round(value + (b[i] - value) * amount)).join(" ")})`;
+
+/** Reads the --wa-* tokens so canvas and script motion match the CSS. */
+function readStyle() {
+  const root = document.documentElement;
+  const css = getComputedStyle(root);
+  const number = (name, fallback) => {
+    const value = parseFloat(css.getPropertyValue(name));
+    return Number.isFinite(value) ? value : fallback;
+  };
+  // A real element resolves var(), color-mix() and light-dark(); a pixel turns any format into numbers.
+  const probe = root.appendChild(document.createElement("i"));
+  probe.style.display = "none";
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const color = name => {
+    probe.style.color = `var(${name})`;
+    if (!pixel) return [128, 128, 128];
+    pixel.fillStyle = getComputedStyle(probe).color;
+    pixel.fillRect(0, 0, 1, 1);
+    return [...pixel.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const style = {
+    bg: color("--wa-bg"), ink: color("--wa-ink"), line: color("--wa-line"), soft: color("--wa-soft"),
+    steep: number("--wa-steep", 2.65),
+    speed: number("--wa-speed", 1),
+    step: number("--wa-step", 60),
+    corner: number("--wa-corner", .25),
+    spring: css.getPropertyValue("--wa-spring").trim() || "ease-out",
+    glide: css.getPropertyValue("--wa-glide").trim() || "ease-in-out",
+  };
+  probe.remove();
+  return style;
+}
+
+const prefersLess = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Letters of these scripts join or stack, so cutting them apart breaks the word.
+const joined = /[\u0590-\u08ff\u0900-\u109f\u1780-\u17ff]/;
+
+const make = (className, text) => {
+  const element = document.createElement("span");
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
+};
+
+/** `text` as animated spans. Words never break across lines in the middle. */
+function letters(text, by = "letters", start = 0) {
+  const fragment = document.createDocumentFragment();
+  let index = start;
+  text.split(/(\s+)/).forEach(part => {
+    if (!part) return;
+    if (/^\s+$/.test(part)) return fragment.append(" ");
+    const whole = by === "words" || joined.test(part);
+    const word = make("wa-word");
+    for (const piece of whole ? [part] : part.match(/\P{M}\p{M}*/gu) ?? [part]) {
+      const letter = make("wa-letter", piece);
+      letter.style.setProperty("--i", index++);
+      word.append(letter);
+    }
+    fragment.append(word);
+  });
+  return { fragment, count: index };
+}
+
+/** Splits an element's text in place. Links stay whole, as cutting them up loses their underline. Screen readers get the plain text, and it is on the page only once wherever that is possible. */
+function splitText(element, by = "letters") {
+  if (element.dataset.waSplit !== undefined) return;
+  element.dataset.waSplit = "";
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.data.trim()) nodes.push(walker.currentNode);
+  // Headings, links and buttons may carry a label. Whole words read fine as they are.
+  // Anything else cut into letters needs a hidden plain copy.
+  const labelled = element.matches("h1, h2, h3, h4, h5, h6, a, button");
+  if (labelled && by === "letters" && !element.hasAttribute("aria-label")) element.setAttribute("aria-label", element.textContent.trim().replace(/\s+/g, " "));
+  const copy = by === "letters" && !labelled;
+  let start = 0;
+  for (const node of nodes) {
+    const whole = node.parentElement.closest("a, button, code, u, s, ins, del, mark");
+    if (whole && whole !== element && element.contains(whole)) {
+      if (!whole.classList.contains("wa-whole")) whole.style.setProperty("--i", start);
+      whole.classList.add("wa-whole");
+      start += by === "words" ? node.data.trim().split(/\s+/).length : node.data.trim().length;
+      continue;
+    }
+    const { fragment, count } = letters(node.data, by, start);
+    start = count;
+    const shown = make();
+    shown.append(fragment);
+    if (copy) {
+      shown.setAttribute("aria-hidden", "true");
+      node.before(make("wa-sr", node.data));
+    }
+    node.replaceWith(shown);
+  }
+}
+
+/** Shows `text` ("12,480", "99%") on digit wheels. Call again with new text and the wheels turn to it. */
+function rollNumber(element, text = element.dataset.waText ?? element.textContent.trim()) {
+  element.dataset.waText = text;
+  element.classList.add("wa-roll");
+  let label = element.querySelector(":scope > .wa-sr");
+  if (!label) {
+    element.textContent = "";
+    label = document.createElement("span");
+    label.className = "wa-sr";
+    element.append(label);
+  }
+  label.textContent = text;
+
+  // Matched from the right, so the ones stay the ones as the number grows.
+  const old = [...element.querySelectorAll(":scope > .wa-wheel")].reverse();
+  const wheels = [...text].reverse().map((character, index) => {
+    const digit = /\d/.test(character);
+    let wheel = old[index];
+    if (!wheel || (wheel.firstElementChild !== null) !== digit) {
+      wheel = document.createElement("span");
+      wheel.className = "wa-wheel";
+      wheel.setAttribute("aria-hidden", "true");
+      // Everything on the wheels is drawn by CSS, so copying the text doesn't pick up "0123456789".
+      if (digit) wheel.append(Object.assign(document.createElement("span"), { className: "wa-strip" }));
+    }
+    if (digit) wheel.firstElementChild.style.setProperty("--digit", character);
+    else wheel.dataset.char = character;
+    return wheel;
+  });
+  old.forEach(wheel => { if (!wheels.includes(wheel)) wheel.remove(); });
+  // Moving a node restarts its transition, so only touch the ones out of place.
+  let after = null;
+  for (const wheel of wheels) {
+    if (wheel.parentNode !== element || wheel.nextElementSibling !== after) element.insertBefore(wheel, after);
+    after = wheel;
+  }
+}
+
+const perLetter = { letters: "letters", flap: "letters", words: "words" };
+
+/** Call when the visitor changes page inside the site. From then on new content is simply there: entrances on every page read as a reload. */
+const afterNavigation = () => { document.documentElement.dataset.waNavigated = ""; };
+
+/**
+ * Plays `[data-wa]` entrances as elements scroll into view.
+ * `data-wa-each="kind"` on a parent gives every child that entrance.
+ * With `delayAt` (ms from now until a viewport point is uncovered), what is
+ * already on screen before `until` follows the loader's opening.
+ * With `instant` everything is simply there.
+ *
+ * @param {HTMLElement} [root]
+ * @param {{ delayAt?: (x: number, y: number) => number, until?: number, instant?: boolean }} [options]
+ */
+function startReveal(root = document.body, { delayAt, until = 0, instant = false } = {}) {
+  document.documentElement.dataset.waReady = "";
+  document.documentElement.classList.remove("wa-loading");
+  instant ||= prefersLess();
+  const { step } = readStyle();
+  let batchAt = 0;
+  let batch = 0;
+
+  const show = (element, delay) => {
+    element.style.setProperty("--wa-delay", `${Math.max(0, Math.round(delay))}ms`);
+    element.dataset.waOn = "";
+    element.dispatchEvent(new CustomEvent("wa:shown", { detail: { delay } }));
+  };
+
+  const io = new IntersectionObserver(entries => {
+    const now = performance.now();
+    if (now - batchAt > 160) batch = 0;
+    batchAt = now;
+    entries
+      .filter(entry => entry.isIntersecting)
+      .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
+      .forEach(({ target, boundingClientRect: box }) => {
+        io.unobserve(target);
+        show(target, delayAt && now < until
+          ? delayAt(Math.min(box.right, box.left + 40), box.top + Math.min(box.height / 2, 24)) + step
+          : batch++ * step);
+      });
+  }, { rootMargin: "0px 0px -6% 0px" });
+
+  function prepare(element) {
+    const kind = element.dataset.wa;
+    if (perLetter[kind]) splitText(element, perLetter[kind]);
+    if (kind === "roll") rollNumber(element);
+    if (kind === "wave") {
+      const cells = [...element.children];
+      const boxes = cells.map(cell => [cell.offsetLeft, cell.offsetTop]);
+      const reach = Math.max(1, ...boxes.map(([x, y]) => x + y * .3));
+      cells.forEach((cell, i) => cell.style.setProperty("--at", ((boxes[i][0] + boxes[i][1] * .3) / reach).toFixed(3)));
+    }
+  }
+
+  function add(element) {
+    if (element.dataset.waOn !== undefined) return;
+    if (instant || document.documentElement.dataset.waNavigated !== undefined) {
+      element.dataset.waInstant = "";
+      if (element.dataset.wa === "roll") rollNumber(element);
+      return show(element, 0);
+    }
+    prepare(element);
+    io.observe(element);
+  }
+
+  function spread(parent) {
+    [...parent.children].forEach((child, index) => {
+      child.dataset.wa ??= parent.dataset.waEach;
+      child.style.setProperty("--wa-side", index % 2 ? 1 : -1);
+    });
+    parent.dataset.waSpread = "";
+  }
+
+  function watch(node) {
+    if (node.parentElement?.matches("[data-wa-each]")) spread(node.parentElement);
+    if (node.matches?.("[data-wa-each]")) spread(node);
+    node.querySelectorAll("[data-wa-each]").forEach(spread);
+    if (node.matches?.("[data-wa]")) add(node);
+    node.querySelectorAll("[data-wa]").forEach(add);
+  }
+  watch(root);
+
+  // Content that arrives later (fetched lists, live widgets) enters too.
+  const mutations = new MutationObserver(records => {
+    for (const { addedNodes } of records) for (const node of addedNodes) {
+      if (node instanceof Element && node.isConnected && !node.closest(".wa-letter, .wa-wheel, .wa-roll")) watch(node);
+    }
+  });
+  mutations.observe(root, { childList: true, subtree: true });
+
+  return () => {
+    io.disconnect();
+    mutations.disconnect();
+  };
+}
+
+/** Plays an element's entrance again, for demos and state changes. */
+function replay(element) {
+  const targets = element.matches("[data-wa]") ? [element] : [...element.querySelectorAll("[data-wa]")];
+  targets.forEach(target => { delete target.dataset.waOn; delete target.dataset.waInstant; });
+  void element.offsetWidth;
+  const { step } = readStyle();
+  targets.forEach((target, index) => {
+    target.style.setProperty("--wa-delay", `${index * step}ms`);
+    target.dataset.waOn = "";
+  });
+}
+
+/**
+ * Makes a change (theme, layout, view) and opens the new look as a circle
+ * growing out of `origin`, usually the button that was pressed.
+ * `change` must update the page before it returns or resolves (React: flushSync).
+ */
+function openFrom(origin, change) {
+  if (!document.startViewTransition || prefersLess()) return Promise.resolve(change());
+  const root = document.documentElement;
+  const box = origin.getBoundingClientRect();
+  // Phones offset the snapshot by their address bar. A captured marker tells
+  // us where the button is in the snapshot itself.
+  const marker = document.body.appendChild(document.createElement("i"));
+  marker.className = "wa-origin";
+  marker.style.left = `${box.left + box.width / 2}px`;
+  marker.style.top = `${box.top + box.height / 2}px`;
+  root.dataset.waSwitch = "";
+
+  const { glide, speed } = readStyle();
+  const transition = document.startViewTransition(change);
+  transition.ready.then(() => {
+    const place = getComputedStyle(root, "::view-transition-group(wa-origin)").transform;
+    const { m41, m42 } = place && place !== "none" ? new DOMMatrix(place) : { m41: box.left + box.width / 2, m42: box.top + box.height / 2 };
+    const reach = Math.hypot(Math.max(m41, innerWidth - m41), Math.max(m42, innerHeight * 1.2 - m42));
+    root.animate(
+      { clipPath: [`circle(0 at ${m41}px ${m42}px)`, `circle(${reach}px at ${m41}px ${m42}px)`] },
+      { duration: 640 * speed, easing: glide, pseudoElement: "::view-transition-new(root)" },
+    );
+  }).catch(() => {}); // A quick second press skips this one; that is expected.
+  return transition.finished.finally(() => {
+    marker.remove();
+    if (!document.querySelector(".wa-origin")) delete root.dataset.waSwitch;
+  });
+}
+
+/*
+ * How the loader's screen opens. Each takes the screen size and style and gives:
+ *   ms            how long it takes
+ *   delayAt(x, y) when the page shows at that point, so entrances can follow it
+ *   draw(ctx, t)  the cover that is still there t ms in
+ * To add one, write the same three things.
+ */
+function solid(ctx, points, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  for (const [x, y] of points) ctx.lineTo(x, y);
+  ctx.fill();
+}
+
+/** Sizes a full-screen canvas for the display and returns its context and size. */
+function fitScreen(canvas) {
+  const width = document.documentElement.clientWidth, height = innerHeight;
+  const ratio = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.ceil(width * ratio);
+  canvas.height = Math.ceil(height * ratio);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return { ctx, width, height };
+}
+
+/** The first moment, up to `ms`, when `gone(t)` is true. It has to stay true from then on. */
+function firstTime(ms, gone) {
+  let early = 0, late = ms;
+  for (let i = 0; i < 14; i++) {
+    const t = (early + late) / 2;
+    if (gone(t)) late = t; else early = t;
+  }
+  return late;
+}
+
+/** A fixed scatter: the same cell always gets the same number, 0 to 1. */
+const scatter = (x, y) => {
+  const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return value - Math.floor(value);
+};
+
+/** The part of a shape on the far side of a line at distance `at` along direction (dx, dy). */
+function cutShape(points, dx, dy, at, keepFar) {
+  const kept = [];
+  points.forEach((point, i) => {
+    const next = points[(i + 1) % points.length];
+    const a = (point[0] * dx + point[1] * dy - at) * (keepFar ? 1 : -1);
+    const b = (next[0] * dx + next[1] * dy - at) * (keepFar ? 1 : -1);
+    if (a >= 0) kept.push(point);
+    if (a * b < 0) kept.push([point[0] + (next[0] - point[0]) * a / (a - b), point[1] + (next[1] - point[1]) * a / (a - b)]);
+  });
+  return kept;
+}
+
+const exits = {
+  /** The screen turns over tile by tile, from the top left corner down. */
+  tiles(width, height, { bg, soft, ink, steep, speed }) {
+    const turnMs = 620 * speed;
+    const sweepMs = 760 * speed;
+    const across = Math.max(4, Math.round(width / 104));
+    const tile = width / across;
+    const at = (x, y) => sweepMs * whenGlide((y + x * .55) / (height + width * .55), steep);
+    const tiles = Array.from({ length: across * Math.ceil(height / tile) }, (_, i) => {
+      const x = (i % across + .5) * tile;
+      const y = (Math.floor(i / across) + .5) * tile;
+      return { x, y, at: at(x, Math.min(y, height)) };
+    });
+    return {
+      ms: sweepMs + turnMs,
+      delayAt: (x, y) => at(x, y) + turnMs * .4,
+      draw(ctx, t) {
+        for (const { x, y, at } of tiles) {
+          const p = (t - at) / turnMs;
+          if (p >= 1) continue;
+          const half = tile / 2 + .5;
+          if (p <= 0) {
+            ctx.fillStyle = mix(bg, bg, 0);
+            ctx.fillRect(x - half, y - half, half * 2, half * 2);
+            continue;
+          }
+          const angle = Math.PI * glide(p, steep);
+          const size = half * (1 - glide(span(p, .42, 1), steep));
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          solid(ctx, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => {
+            // Each corner split along the diagonal hinge and across it.
+            const along = (u - v) / 2;
+            const side = (u + v) / 2 * cos;
+            const near = 520 / (520 + (u + v) / 2 * sin * size * Math.SQRT2);
+            return [x + (side + along) * size * near, y + (side - along) * size * near];
+          }), cos > 0 ? mix(bg, soft, sin * .5) : mix(soft, ink, -cos * .7));
+        }
+      },
+    };
+  },
+
+  /** Upright slats turn edge-on one after another, like a blind being opened. */
+  blinds(width, height, { bg, soft, steep, speed }) {
+    const turnMs = 640 * speed;
+    const sweepMs = 460 * speed;
+    const count = Math.max(5, Math.min(16, Math.round(width / 110)));
+    const slat = width / count;
+    const at = i => sweepMs * i / (count - 1);
+    return {
+      ms: sweepMs + turnMs,
+      delayAt: x => at(Math.min(count - 1, Math.max(0, Math.floor(x / slat)))) + turnMs * .5,
+      draw(ctx, t) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.PI / 2 * glide((t - at(i)) / turnMs, steep);
+          if (angle >= Math.PI / 2) continue;
+          const half = slat / 2 * Math.cos(angle) + (angle ? 0 : .5);
+          const lean = Math.sin(angle) * slat * .22;
+          const x = (i + .5) * slat;
+          // The near edge grows past the screen and the far edge shrinks: a slat turning in depth.
+          solid(ctx, [[x - half, -lean], [x + half, lean], [x + half, height - lean], [x - half, height + lean]], mix(bg, soft, Math.sin(angle) * .7));
+        }
+      },
+    };
+  },
+
+  /** A slanted cut across the middle, and the two halves pull apart. */
+  split(width, height, { bg, soft, steep, speed }) {
+    const ms = 980 * speed;
+    const slope = -.22;
+    const reach = height / 2 + Math.abs(slope) * width / 2 + 4;
+    const cut = x => height / 2 + (x - width / 2) * slope;
+    return {
+      ms,
+      delayAt: (x, y) => ms * whenGlide(Math.abs(y - cut(x)) / reach, steep),
+      draw(ctx, t) {
+        const gone = reach * glide(t / ms, steep);
+        // The halves slide a little along the cut as they part.
+        const slide = gone * .12;
+        for (const side of [-1, 1]) {
+          const edge = x => cut(x - side * slide) + side * gone - (gone ? 0 : side * .5);
+          const far = side < 0 ? -height : height * 2;
+          solid(ctx, [[0, edge(0)], [width, edge(width)], [width, far], [0, far]], mix(bg, bg, 0));
+          if (gone > 0) solid(ctx, [[0, edge(0)], [width, edge(width)], [width, edge(width) + side * 3], [0, edge(0) + side * 3]], mix(soft, soft, 0));
+        }
+      },
+    };
+  },
+
+  /** A camera iris: six blades turn as they open from the middle. */
+  iris(width, height, { bg, line, soft, steep, speed }) {
+    const ms = 1050 * speed;
+    const reach = Math.hypot(width, height) / 2 / Math.cos(Math.PI / 6) + 2;
+    const sides = 6;
+    return {
+      ms,
+      delayAt: (x, y) => ms * whenGlide(Math.hypot(x - width / 2, y - height / 2) / reach, steep),
+      draw(ctx, t) {
+        const p = glide(t / ms, steep);
+        const radius = reach * p;
+        const twist = p * 1.5 - .4;
+        const corner = (i, r) => [width / 2 + Math.cos(twist + i * Math.PI / 3) * r, height / 2 + Math.sin(twist + i * Math.PI / 3) * r];
+        ctx.fillStyle = mix(bg, bg, 0);
+        ctx.beginPath();
+        ctx.rect(0, 0, width, height);
+        for (let i = 0; i < sides; i++) ctx[i ? "lineTo" : "moveTo"](...corner(i, radius));
+        ctx.closePath();
+        ctx.fill("evenodd");
+        // The seams between the blades.
+        ctx.strokeStyle = mix(line, soft, .4);
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = Math.min(1, t / 160);
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const [x, y] = corner(i, radius);
+          const [px, py] = corner(i - 1, radius);
+          const length = Math.hypot(x - px, y - py) || 1;
+          const angle = length > 1 ? Math.atan2(y - py, x - px) : twist + i * Math.PI / 3 + Math.PI / 6;
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(angle) * reach * 2, y + Math.sin(angle) * reach * 2);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      },
+    };
+  },
+
+  /** Columns let go and fall, the middle ones first. */
+  fall(width, height, { bg, soft, speed }) {
+    const count = Math.max(5, Math.min(14, Math.round(width / 120)));
+    const column = width / count;
+    const fallMs = 620 * speed;
+    const spreadMs = 420 * speed;
+    const middle = (count - 1) / 2;
+    // A fixed shuffle keeps neighbours from dropping as one block.
+    const at = i => spreadMs * (Math.abs(i - middle) / Math.max(1, middle) * .7 + (i * 7 % 5) / 5 * .3);
+    return {
+      ms: spreadMs + fallMs,
+      delayAt: (x, y) => at(Math.min(count - 1, Math.max(0, Math.floor(x / column)))) + fallMs * (.18 + .82 * Math.sqrt(span(y, 0, height))),
+      draw(ctx, t) {
+        for (let i = 0; i < count; i++) {
+          const p = span(t, at(i), at(i) + fallMs);
+          if (p >= 1) continue;
+          // A small lift before it lets go, then gravity.
+          const top = p < .18 ? -Math.sin(p / .18 * Math.PI) * 14 : height * ((p - .18) / .82) ** 2;
+          ctx.fillStyle = mix(bg, soft, span(p, .1, .6) * .35);
+          ctx.fillRect(i * column - .5, p ? top : -1, column + 1, height + 40);
+        }
+      },
+    };
+  },
+
+  /** Two doors swing away from the viewer on their outer edges. */
+  doors(width, height, { bg, soft, ink, steep, speed }) {
+    const ms = 1050 * speed;
+    const leaf = width / 2;
+    const place = t => {
+      const angle = Math.PI / 2 * glide(t / ms, steep);
+      const near = 1500 / (1500 + Math.sin(angle) * leaf);
+      return { angle, edge: leaf * Math.cos(angle) * near, half: height / 2 * near };
+    };
+    return {
+      ms,
+      delayAt: x => firstTime(ms, t => place(t).edge <= Math.min(x, width - x)),
+      draw(ctx, t) {
+        const { angle, edge, half } = place(t);
+        const fill = mix(bg, soft, Math.sin(angle) * .75);
+        const middle = height / 2, over = angle ? 0 : .5;
+        solid(ctx, [[0, 0], [edge + over, middle - half], [edge + over, middle + half], [0, height]], fill);
+        solid(ctx, [[width, 0], [width - edge - over, middle - half], [width - edge - over, middle + half], [width, height]], fill);
+        // The thickness of the doors catches the light.
+        if (angle > .02) for (const x of [edge, width - edge]) {
+          ctx.fillStyle = mix(soft, ink, .3);
+          ctx.fillRect(x - 1.5, middle - half, 3, half * 2);
+        }
+      },
+    };
+  },
+
+  /** A sheet of paper turned from its bottom right corner. */
+  peel(width, height, { bg, soft, line, steep, speed }) {
+    const ms = 1150 * speed;
+    const angle = Math.atan2(height, width * .75);
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const far = width * dx + height * dy;
+    const sheet = [[0, 0], [width, 0], [width, height], [0, height]];
+    return {
+      ms,
+      delayAt: (x, y) => ms * whenGlide(1 - (x * dx + y * dy) / far, steep),
+      draw(ctx, t) {
+        const fold = far * (1 - glide(t / ms, steep));
+        solid(ctx, cutShape(sheet, dx, dy, fold, false), mix(bg, bg, 0));
+        if (t <= 0) return;
+        // The turned part, mirrored over the fold: the paper's lighter back.
+        const flap = cutShape(sheet, dx, dy, fold, true).map(([x, y]) => {
+          const past = 2 * (x * dx + y * dy - fold);
+          return [x - past * dx, y - past * dy];
+        });
+        const shade = ctx.createLinearGradient(fold * dx, fold * dy, (fold - 260) * dx, (fold - 260) * dy);
+        shade.addColorStop(0, mix(soft, bg, .25));
+        shade.addColorStop(.35, mix(line, bg, .1));
+        shade.addColorStop(1, mix(line, soft, .2));
+        solid(ctx, flap, shade);
+      },
+    };
+  },
+
+  /** Blocks blink out in a scattered order, thinning from the middle. */
+  dissolve(width, height, { bg, soft, speed, corner }) {
+    const across = Math.max(8, Math.round(width / 58));
+    const size = width / across;
+    const down = Math.ceil(height / size);
+    const popMs = 300 * speed, spreadMs = 820 * speed;
+    const reach = Math.hypot(width, height) / 2;
+    const at = (column, row) => spreadMs * (scatter(column, row) * .55 + Math.hypot((column + .5) * size - width / 2, (row + .5) * size - height / 2) / reach * .45);
+    return {
+      ms: spreadMs + popMs,
+      delayAt: (x, y) => at(Math.floor(x / size), Math.floor(y / size)) + popMs * .5,
+      draw(ctx, t) {
+        for (let row = 0; row < down; row++) for (let column = 0; column < across; column++) {
+          const p = span(t, at(column, row), at(column, row) + popMs);
+          if (p >= 1) continue;
+          const side = p ? size * (1 - p * p) : size + 1;
+          ctx.fillStyle = mix(bg, soft, p * .8);
+          ctx.beginPath();
+          ctx.roundRect((column + .5) * size - side / 2, (row + .5) * size - side / 2, side, side, p ? side * corner * p : 0);
+          ctx.fill();
+        }
+      },
+    };
+  },
+
+  /** Columns leave in turn, one up and the next down. */
+  steps(width, height, { bg, soft, steep, speed }) {
+    const count = Math.max(4, Math.min(12, Math.round(width / 150)));
+    const column = width / count;
+    const goMs = 720 * speed, spreadMs = 400 * speed;
+    const at = i => spreadMs * i / (count - 1);
+    return {
+      ms: goMs + spreadMs,
+      delayAt(x, y) {
+        const i = Math.min(count - 1, Math.max(0, Math.floor(x / column)));
+        return at(i) + goMs * whenGlide(i % 2 ? span(y, 0, height) : 1 - span(y, 0, height), steep);
+      },
+      draw(ctx, t) {
+        for (let i = 0; i < count; i++) {
+          const p = glide((t - at(i)) / goMs, steep);
+          if (p >= 1) continue;
+          ctx.fillStyle = mix(bg, soft, Math.sin(Math.PI * p) * .45);
+          ctx.fillRect(i * column - .5, (i % 2 ? 1 : -1) * height * p - (p ? 0 : 1), column + 1, height + 2);
+        }
+      },
+    };
+  },
+
+  /** The cover is pulled up like cloth: its lower edge bends while it moves. */
+  lift(width, height, { bg, soft, steep, speed }) {
+    const ms = 1000 * speed;
+    const bend = Math.min(190, height * .24);
+    return {
+      ms,
+      delayAt: (x, y) => ms * whenGlide(1 - span(y, 0, height) * .92, steep),
+      draw(ctx, t) {
+        const p = glide(t / ms, steep);
+        const edge = (height + bend) * (1 - p) + (p ? 0 : 1);
+        const pull = Math.sin(Math.PI * p) * bend;
+        // A second fold trails just behind the first.
+        for (const [drop, fill] of [[pull * .35, mix(bg, soft, .45)], [0, mix(bg, bg, 0)]]) {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.moveTo(0, -1);
+          ctx.lineTo(width, -1);
+          ctx.lineTo(width, edge + drop);
+          ctx.quadraticCurveTo(width / 2, edge + drop - pull * 2, 0, edge + drop);
+          ctx.fill();
+        }
+      },
+    };
+  },
+};
+
+/*
+ * What shows the loading. Each is built once and gives:
+ *   set(progress, waiting)  0 to 1, never more than what has really loaded
+ *   frame(now)              optional, called every frame
+ *   finish()                plays its ending; resolves when the screen may open
+ *   leave(delay)            gets out of the way as the opening reaches the middle
+ * To add one, write the same functions.
+ */
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+const loadImage = async src => {
+  const image = new Image();
+  if (new URL(src, location.href).origin !== location.origin) image.crossOrigin = "anonymous";
+  image.src = src;
+  await image.decode();
+  return image;
+};
+
+function element(className, parent) {
+  const node = document.createElement("div");
+  node.className = className;
+  parent?.append(node);
+  return node;
+}
+
+/** The picture twice: one colour per pixel, and full size with the corners cut. */
+async function readPicture({ image, text }, side, size, { ink, bg, corner, under }, stage) {
+  const photo = document.createElement("canvas");
+  photo.width = photo.height = size * 2;
+  const large = photo.getContext("2d");
+  large.beginPath();
+  large.roundRect(0, 0, photo.width, photo.height, photo.width * corner * .9);
+  large.clip();
+  large.imageSmoothingQuality = "high";
+  if (image) {
+    const picture = await loadImage(image);
+    const { naturalWidth: w, naturalHeight: h } = picture;
+    if (under) {
+      large.fillStyle = under;
+      large.fillRect(0, 0, photo.width, photo.height);
+    }
+    // Filled from the middle. Drawn whole, as an SVG without a size of its own can't be cut from.
+    const scale = photo.width / (Math.min(w, h) || photo.width);
+    const [wide, high] = [(w || photo.width) * scale, (h || photo.width) * scale];
+    large.drawImage(picture, (photo.width - wide) / 2, (photo.height - high) / 2, wide, high);
+  } else {
+    large.fillStyle = mix(ink, ink, 0);
+    large.fillRect(0, 0, photo.width, photo.height);
+    large.fillStyle = mix(bg, bg, 0);
+    const mark = [...text].slice(0, 2).join("");
+    const { fontFamily, fontWeight } = getComputedStyle(stage);
+    let px = photo.width * .78;
+    const font = () => { large.font = `${fontWeight} ${px}px ${fontFamily}`; return large.measureText(mark); };
+    let box = font();
+    const wide = box.actualBoundingBoxLeft + box.actualBoundingBoxRight;
+    px *= Math.min(1, photo.width * .7 / wide, photo.width * .66 / (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent));
+    box = font();
+    // Centred by the ink of the letters, not by their line box.
+    large.fillText(mark,
+      (photo.width - box.actualBoundingBoxLeft - box.actualBoundingBoxRight) / 2 + box.actualBoundingBoxLeft,
+      (photo.height + box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2);
+  }
+  const small = document.createElement("canvas");
+  small.width = small.height = side;
+  const tiny = small.getContext("2d", { willReadFrequently: true });
+  tiny.fillStyle = mix(bg, bg, 0);
+  tiny.fillRect(0, 0, side, side);
+  tiny.imageSmoothingQuality = "high";
+  tiny.drawImage(photo, 0, 0, side, side);
+  const { data } = tiny.getImageData(0, 0, side, side);
+  return { photo, pixels: Array.from({ length: side * side }, (_, i) => [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]) };
+}
+
+const indicators = {
+  /** A bar of pixels turns over, then the same pixels tumble into a picture that flips to the real one. */
+  pixels(stage, { style, image, text = document.title }) {
+    const { ink, line, soft, steep, speed, corner } = style;
+    const side = 12, columns = side * 3, rows = side / 3;
+    const pixel = 6, pitch = 9, barDrop = 66, card = 132;
+    const flipMs = 340 * speed, gatherMs = 520 * speed, spreadMs = 200 * speed, turnMs = 860 * speed;
+    const turnAt = gatherMs + spreadMs;
+    const ease = t => glide(t, steep);
+    const canvas = stage.appendChild(document.createElement("canvas"));
+    const ctx = canvas.getContext("2d");
+    const litAt = new Float64Array(columns).fill(Infinity);
+    let picture = null, progress = 0, waiting = false, gatherAt = Infinity, leaveAt = Infinity, width = 0, height = 0;
+    const ready = readPicture({ image, text }, side, card, style, stage).then(result => { picture = result; }).catch(() => {});
+
+    const size = () => {
+      const ratio = Math.min(2, devicePixelRatio || 1);
+      width = stage.clientWidth;
+      height = stage.clientHeight;
+      canvas.width = Math.ceil(width * ratio);
+      canvas.height = Math.ceil(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    };
+    size();
+    const resized = new ResizeObserver(size);
+    resized.observe(stage);
+
+    const cut = (across, down) => corner > 0 && (across % (side - 1) === 0) && (down % (side - 1) === 0);
+
+    /** A pixel mid-flip: `turn` counts half turns, and it is edge-on halfway through each. */
+    function flipped(x, y, size, turn, radius, fill, upright) {
+      const thin = size * Math.abs(Math.cos(turn * Math.PI));
+      const [w, h] = upright ? [thin, size] : [size, thin];
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(radius, thin / 2));
+      ctx.fill();
+    }
+    function slot(column, row) {
+      const scale = Math.min(1, (width - 48) / (columns * pitch));
+      return {
+        x: width / 2 + (column - (columns - 1) / 2) * pitch * scale,
+        y: height / 2 + barDrop + (row - (rows - 1) / 2) * pitch * scale,
+        size: pixel * scale,
+      };
+    }
+    function drawBar(now) {
+      const reached = Math.round(progress * columns);
+      for (let column = 0; column < columns; column++) {
+        if (column < reached && litAt[column] === Infinity) litAt[column] = Math.max(now, (litAt[column - 1] ?? -Infinity) + 14);
+        for (let row = 0; row < rows; row++) {
+          const { x, y, size } = slot(column, row);
+          const start = litAt[column] + row * 26;
+          const turn = start === Infinity ? 0 : ease(span(now, start, start + flipMs));
+          ctx.globalAlpha = waiting && column === reached ? .6 + .4 * Math.sin(now / 170) : 1;
+          flipped(x, y, size, turn, size * corner, mix(...(turn < .5 ? [line, line] : [ink, ink]), 0));
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    function drawGathering(t) {
+      const unit = card / side;
+      for (let column = 0; column < columns; column++) for (let row = 0; row < rows; row++) {
+        // Three neighbouring columns of the bar stack into one column of the picture.
+        const across = Math.floor(column / 3);
+        const down = column % 3 * rows + row;
+        const from = slot(column, row);
+        const late = (across / side * .7 + (side - 1 - down) / side * .3) * spreadMs;
+        const p = ease(span(t, late, late + gatherMs));
+        const x = from.x + (width / 2 + (across + .5 - side / 2) * unit - from.x) * p;
+        const y = from.y + (height / 2 + (down + .5 - side / 2) * unit - from.y) * p - Math.sin(Math.PI * p) * (18 + column % 5 * 9);
+        const size = from.size + ((cut(across, down) ? 0 : unit + .5) - from.size) * p;
+        const color = picture?.pixels[down * side + across] ?? ink;
+        flipped(x, y, size, p * (2 + column % 2), size * corner * (1 - p), mix(ink, color, span(p, .3, .9)), column % 2 === 0);
+      }
+    }
+    /** The picture as a card turned by `angle`: pixels on the front, the real thing on the back. */
+    function drawCard(angle, lift) {
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const project = (x, y) => {
+        const near = 620 / (620 - x * sin);
+        return [x * cos * near, y * near];
+      };
+      ctx.save();
+      ctx.translate(width / 2, height / 2 - lift * 26);
+      ctx.rotate(lift * -.1);
+      ctx.scale(1 + lift * .22, 1 + lift * .22);
+      if (cos > 0 || !picture) {
+        const unit = card / side;
+        for (let i = 0; i < side * side; i++) {
+          const across = i % side, down = Math.floor(i / side);
+          if (cut(across, down)) continue;
+          const left = (across - side / 2) * unit, top = (down - side / 2) * unit;
+          const right = left + unit + .5, bottom = top + unit + .5;
+          ctx.fillStyle = mix(picture?.pixels[i] ?? ink, soft, Math.abs(sin) * .35);
+          ctx.beginPath();
+          for (const [x, y] of [[left, top], [right, top], [right, bottom], [left, bottom]]) ctx.lineTo(...project(x, y));
+          ctx.fill();
+        }
+      } else {
+        // Thin upright strips, each scaled for its distance.
+        const strips = 66, { photo } = picture;
+        for (let i = 0; i < strips; i++) {
+          const [a, top] = project(card * (.5 - i / strips), -card / 2);
+          const [b] = project(card * (.5 - (i + 1) / strips), -card / 2);
+          ctx.drawImage(photo, photo.width * i / strips, 0, photo.width / strips, photo.height, a, top, Math.max(0, b - a) + .5, -top * 2);
+        }
+      }
+      ctx.restore();
+    }
+
+    return {
+      set(value, stuck) { progress = value; waiting = stuck; },
+      frame(now) {
+        ctx.clearRect(0, 0, width, height);
+        const t = now - gatherAt;
+        if (t < 0 || gatherAt === Infinity) return drawBar(now);
+        if (t < turnAt) return drawGathering(t);
+        const turn = span(t, turnAt, turnAt + turnMs);
+        const leaving = leaveAt === Infinity ? 0 : ease(span(now, leaveAt, leaveAt + 300 * speed));
+        // A clean half turn that swings a little past flat before settling.
+        const face = ease(span(turn, 0, .72)) + .07 * Math.sin(Math.PI * span(turn, .5, 1));
+        if (leaving < 1) drawCard(Math.PI * (face + leaving / 2), Math.sin(Math.PI * ease(turn)));
+      },
+      async finish() {
+        await Promise.race([ready, wait(1500)]);
+        // Let the last pixels finish turning before the bar comes apart.
+        await wait(flipMs * .8);
+        gatherAt = performance.now();
+        await wait(turnAt + turnMs * .82);
+      },
+      leave(delay) { leaveAt = performance.now() + delay - 40; },
+      stop() { resized.disconnect(); },
+    };
+  },
+
+  /** A big counter on digit wheels that turns in beats, like a machine, up to 100. */
+  counter(stage, { style: { spring, glide, speed } }) {
+    const count = element("wa-count", stage);
+    const strips = [0, 1, 2].map(() => {
+      const wheel = document.createElement("span");
+      wheel.className = "wa-wheel";
+      const strip = wheel.appendChild(document.createElement("span"));
+      strip.className = "wa-strip";
+      strip.style.setProperty("--digit", 0);
+      count.append(wheel);
+      return strip;
+    });
+    strips.forEach((strip, i) => { strip.style.transition = `transform ${520 * speed}ms ${spring} ${(2 - i) * 45}ms`; });
+    let beatAt = 0, shown = 0;
+    const turn = value => {
+      shown = value;
+      String(value).padStart(3, "0").split("").forEach((digit, i) => strips[i].style.setProperty("--digit", digit));
+    };
+    return {
+      set(progress) {
+        const now = performance.now();
+        const value = Math.floor(progress * 100);
+        if (value === shown || value === 100 || now - beatAt < 300 * speed) return;
+        beatAt = now;
+        turn(value);
+      },
+      async finish() {
+        await wait(Math.max(0, 300 * speed - (performance.now() - beatAt)));
+        turn(100);
+        await wait(760 * speed);
+      },
+      leave(delay) {
+        [...count.children].forEach((wheel, i) => wheel.animate(
+          { transform: ["none", "translateY(-110%)"] }, { duration: 340 * speed, delay: Math.max(0, delay - 260 * speed) + i * 50, easing: glide, fill: "forwards" }));
+      },
+    };
+  },
+
+  /** A station board: letters flick through the alphabet and settle on the name as things load. */
+  board(stage, { style: { speed }, text = document.title }) {
+    const name = [...text.toUpperCase()].slice(0, 12);
+    const board = element("wa-board", stage);
+    board.style.setProperty("--count", name.length);
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    const flickMs = 95 * speed;
+    const half = (cell, part, character) => {
+      const node = element(`wa-half wa-${part}`, cell);
+      node.textContent = character;
+      return node;
+    };
+    const cells = name.map((target, i) => {
+      const cell = element(target === " " ? "wa-cell wa-gap" : "wa-cell", board);
+      return { cell, target, now: " ", top: half(cell, "top", " "), low: half(cell, "low", " "), at: i * 34, settled: target === " ", busy: false };
+    });
+    let progress = 0, done = false;
+
+    /** The old top half falls forward, and the new bottom half lands under it. */
+    function flick(item, next, ms) {
+      item.busy = true;
+      const { cell, top, low, now } = item;
+      const falling = half(cell, "top", now);
+      const landing = half(cell, "low", next);
+      top.textContent = next;
+      item.now = next;
+      falling.animate({ transform: ["rotateX(0deg)", "rotateX(-90deg)"] }, { duration: ms / 2, easing: "ease-in", fill: "forwards" });
+      landing.animate({ transform: ["rotateX(90deg)", "rotateX(0deg)"] }, { duration: ms / 2, delay: ms / 2, easing: "ease-out", fill: "both" })
+        .finished.then(() => { low.textContent = next; falling.remove(); landing.remove(); item.busy = false; }).catch(() => {});
+    }
+    return {
+      set(value) { progress = value; },
+      frame(now) {
+        cells.forEach((item, i) => {
+          if (item.settled || item.busy || now < item.at) return;
+          const may = done || progress >= (i + 1) / cells.length;
+          if (may) item.settled = true;
+          item.at = now + flickMs * .25;
+          const guess = alphabet[Math.floor(Math.random() * alphabet.length)];
+          flick(item, may ? item.target : guess, may ? flickMs * 2.2 : flickMs);
+        });
+      },
+      async finish() {
+        done = true;
+        while (cells.some(item => !item.settled || item.busy)) await wait(30);
+        await wait(420 * speed);
+      },
+      leave(delay) {
+        cells.forEach(({ cell }, i) => cell.animate(
+          { transform: ["none", "rotateX(90deg)"], opacity: [1, 1, 0] },
+          { duration: 260 * speed, delay: Math.max(0, delay - 260 * speed) + i * 18, easing: "ease-in", fill: "forwards" }));
+      },
+    };
+  },
+
+  /** Your logo is drawn line by line, fills in, then runs back out. Give `svg` as markup or a same-origin file. */
+  draw(stage, { style: { glide, speed }, svg }) {
+    const holder = element("wa-draw", stage);
+    let shapes = [], progress = 0;
+    const place = () => shapes.forEach((shape, i) => {
+      const own = Math.min(1, Math.max(0, progress * shapes.length - i));
+      shape.style.strokeDashoffset = 1 - own;
+      shape.style.visibility = own ? "visible" : "hidden"; // A round cap would show as a dot.
+    });
+    const ready = (async () => {
+      const markup = !svg ? '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="6"/></svg>'
+        : svg.trim().startsWith("<") ? svg : await fetch(svg).then(response => response.text());
+      const drawing = new DOMParser().parseFromString(markup, "text/html").querySelector("svg");
+      if (!drawing) return;
+      drawing.querySelectorAll("script, foreignObject").forEach(node => node.remove());
+      drawing.setAttribute("aria-hidden", "true");
+      holder.append(drawing);
+      shapes = [...drawing.querySelectorAll("path, circle, ellipse, rect, line, polyline, polygon")].filter(shape => !shape.closest("defs, clipPath, mask"));
+      const units = drawing.viewBox.baseVal?.width || drawing.clientWidth || 100;
+      for (const shape of shapes) {
+        const paint = getComputedStyle(shape);
+        if (paint.stroke === "none") {
+          shape.style.stroke = paint.fill === "none" ? "currentColor" : paint.fill;
+          shape.style.strokeWidth = units / 90;
+          shape.dataset.outline = "";
+        } else if (!shape.hasAttribute("stroke") && !shape.style.stroke) shape.style.stroke = "currentColor";
+        shape.setAttribute("pathLength", 1);
+        shape.style.strokeDasharray = "1 1";
+        shape.style.fillOpacity = 0;
+      }
+      place();
+    })().catch(() => {});
+    return {
+      set(value) { progress = value; place(); },
+      async finish() {
+        await Promise.race([ready, wait(1500)]);
+        progress = 1;
+        place();
+        for (const shape of shapes) shape.animate({ fillOpacity: [0, 1] }, { duration: 420 * speed, easing: "ease-out", fill: "forwards" });
+        await wait(620 * speed);
+      },
+      leave(delay) {
+        const start = Math.max(0, delay - 420 * speed);
+        for (const shape of shapes) {
+          shape.animate({ fillOpacity: [1, 0] }, { duration: 160 * speed, delay: start, fill: "forwards" });
+          shape.animate({ strokeDashoffset: [0, -1] }, { duration: 420 * speed, delay: start, easing: glide, fill: "forwards" });
+        }
+      },
+    };
+  },
+
+  /** Sheets are dealt onto a pile, one per share of the loading. Give `images` for real pictures. */
+  pile(stage, { style: { glide, spring, speed }, images = [], text = "" }) {
+    const pile = element("wa-pile", stage);
+    const count = images.length ? Math.min(8, Math.max(images.length, 3)) : 6;
+    const lean = i => (i * 47 % 17 - 8) * 1.1;
+    const sheets = [];
+    const deal = i => {
+      const sheet = element("wa-sheet", pile);
+      const src = images.length ? images[i % images.length] : null;
+      if (src) sheet.append(Object.assign(new Image(), { src, alt: "" }));
+      else if (i === count - 1) sheet.textContent = [...text].slice(0, 2).join("");
+      const from = i % 2 ? 1 : -1;
+      const rest = `translate(${i * 29 % 13 - 6}px, ${i * 31 % 11 - 5}px) rotate(${lean(i)}deg)`;
+      sheet.style.transform = rest;
+      sheet.animate(
+        { transform: [`translate(${from * 62}vw, 34vh) rotate(${from * 70}deg)`, rest] },
+        { duration: 620 * speed, easing: glide });
+      sheets.push(sheet);
+    };
+    let progress = 0, nextAt = 0;
+    return {
+      set(value) { progress = value; },
+      frame(now) {
+        if (sheets.length >= count || now < nextAt || progress < sheets.length / count) return;
+        nextAt = now + 120 * speed;
+        deal(sheets.length);
+      },
+      async finish() {
+        progress = 1;
+        while (sheets.length < count) await wait(30);
+        await wait(660 * speed);
+        // Knocked square on the table.
+        sheets.forEach(sheet => sheet.animate({ transform: "none" }, { duration: 420 * speed, easing: spring, fill: "forwards" }));
+        await wait(480 * speed);
+      },
+      leave(delay) {
+        [...sheets].reverse().forEach((sheet, i) => {
+          const side = i % 2 ? 1 : -1;
+          sheet.animate({ transform: `translate(${side * 70}vw, -40vh) rotate(${side * 55}deg)` },
+            { duration: 420 * speed, delay: Math.max(0, delay - 420 * speed) + i * 26, easing: "cubic-bezier(.6, 0, .9, .4)", fill: "forwards" });
+        });
+      },
+    };
+  },
+
+  /** The name fills with ink like a glass, its surface moving, and drains as the page opens. */
+  fill(stage, { style: { speed, steep }, text = document.title }) {
+    const box = element("wa-fill", stage);
+    box.style.setProperty("--count", Math.max(3, [...text].length));
+    const empty = element("wa-fill-empty", box), full = element("wa-fill-full", box);
+    empty.textContent = full.textContent = text;
+    let progress = 0, level = 0, drainAt = Infinity;
+    return {
+      set(value) { progress = value; },
+      frame(now) {
+        level += (progress - level) * .12;
+        const drained = drainAt === Infinity ? 0 : glide(span(now, drainAt, drainAt + 420 * speed), steep);
+        const surface = 108 - level * 122;
+        const swell = 5 * (1 - level * .6);
+        const top = Array.from({ length: 25 }, (_, i) => `${i / 24 * 100}% ${(surface + Math.sin(i / 24 * 9 + now / 210) * swell + Math.sin(i / 24 * 5 - now / 330) * swell * .6 + drained * 130).toFixed(2)}%`);
+        full.style.clipPath = `polygon(${top.join(",")}, 100% 115%, 0 115%)`;
+        empty.style.opacity = 1 - drained;
+      },
+      async finish() { progress = 1; await wait(760 * speed); },
+      leave(delay) { drainAt = performance.now() + Math.max(0, delay - 380 * speed); },
+    };
+  },
+
+  /** A block tips over and over toward the middle, once per share of the loading. */
+  block(stage, { style: { speed }, text = document.title }) {
+    const track = element("wa-track", stage), block = element("wa-block", track);
+    block.textContent = [...text][0] ?? "";
+    // Whole turns, so the letter lands upright; one is enough to cross half a phone.
+    const steps = stage.clientWidth < 700 ? 4 : 8;
+    track.style.setProperty("--steps", steps);
+    let done = 0, progress = 0, moving = false;
+    const rest = n => `translateX(${(n - steps) * 100}%) rotate(${n * 90}deg)`;
+    block.style.transform = rest(0);
+    async function tip() {
+      moving = true;
+      const n = done++;
+      // Turn about the lower front corner: move it there, turn, and move back.
+      const turn = angle => `translateX(${(n - steps) * 100}%) translate(50%, 50%) rotate(${angle}deg) translate(-50%, -50%) rotate(${n * 90}deg)`;
+      const roll = block.animate({ transform: [turn(0), turn(90)] }, { duration: 230 * speed, easing: "cubic-bezier(.5, 0, .85, .5)" });
+      block.style.transform = rest(done);
+      await roll.finished.catch(() => {});
+      block.animate({ scale: ["1.06 .92", "1 1"] }, { duration: 130 * speed, easing: "ease-out" });
+      moving = false;
+    }
+    return {
+      set(value) { progress = value; },
+      frame() {
+        track.style.setProperty("--done", done / steps);
+        if (!moving && done < steps && progress * steps >= done + .5) tip();
+      },
+      async finish() {
+        progress = 1;
+        while (done < steps || moving) await wait(20);
+        await wait(380 * speed);
+      },
+      leave(delay) {
+        const start = Math.max(0, delay - 320 * speed);
+        track.animate({ "--line": [1, 0], opacity: [1, 1, 0] }, { duration: 320 * speed, delay: start, fill: "forwards" });
+        block.animate({ scale: [1, 0], rotate: ["0deg", "90deg"] }, { duration: 320 * speed, delay: start, easing: "cubic-bezier(.6, 0, .9, .4)", fill: "forwards" });
+      },
+    };
+  },
+
+  /** A row of dominoes goes over one by one, then stands up again in a wave. */
+  dominoes(stage, { style: { spring, speed } }) {
+    const row = element("wa-dominoes", stage);
+    const pieces = Array.from({ length: 13 }, () => element("wa-domino", row));
+    let progress = 0, fallen = 0, nextAt = 0;
+    const lean = i => i === pieces.length - 1 ? 90 : 66;
+    return {
+      set(value) { progress = value; },
+      frame(now) {
+        if (fallen >= pieces.length || now < nextAt || progress * pieces.length < fallen + .5) return;
+        nextAt = now + 62 * speed;
+        const i = fallen++;
+        pieces[i].animate({ transform: ["rotate(0deg)", `rotate(${lean(i)}deg)`] }, { duration: 260 * speed, easing: "cubic-bezier(.55, 0, .9, .5)", fill: "forwards" });
+      },
+      async finish() {
+        progress = 1;
+        while (fallen < pieces.length) await wait(20);
+        await wait(340 * speed);
+        pieces.forEach((piece, i) => piece.animate({ transform: [`rotate(${lean(i)}deg)`, "rotate(0deg)"] },
+          { duration: 560 * speed, delay: (pieces.length - 1 - i) * 26 * speed, easing: spring, fill: "forwards" }));
+        await wait(760 * speed);
+      },
+      leave(delay) {
+        pieces.forEach((piece, i) => piece.animate({ scale: ["1 1", "1 0"] },
+          { duration: 240 * speed, delay: Math.max(0, delay - 330 * speed) + i * 12, easing: "ease-in", fill: "forwards" }));
+      },
+    };
+  },
+
+  /** A picture in sixteen tiles that turn over in a scattered order until it is whole. */
+  mosaic(stage, { style, image, text = document.title }) {
+    const { spring, speed } = style;
+    const board = element("wa-mosaic", stage);
+    const side = 4, count = side * side;
+    const order = Array.from({ length: count }, (_, i) => i * 7 % count);
+    const tiles = Array.from({ length: count }, (_, i) => {
+      const tile = element("wa-tile", board);
+      tile.style.backgroundPosition = `${i % side / (side - 1) * 100}% ${Math.floor(i / side) / (side - 1) * 100}%`;
+      return tile;
+    });
+    readPicture({ image, text }, side, 240, { ...style, corner: 0, under: mix(style.bg, style.line, .55) }, stage)
+      .then(({ photo }) => board.style.setProperty("--picture", `url(${photo.toDataURL()})`)).catch(() => {});
+    let progress = 0, turned = 0, nextAt = 0;
+    return {
+      set(value) { progress = value; },
+      frame(now) {
+        if (turned >= count || now < nextAt || progress * count < turned + .5) return;
+        nextAt = now + 55 * speed;
+        const i = order[turned++];
+        const turn = angle => `perspective(400px) rotate${i % 2 ? "Y" : "X"}(${angle}deg)`;
+        // It changes sides while it is edge-on, so the picture is never seen backwards.
+        tiles[i].animate({ transform: [turn(0), turn(90)] }, { duration: 170 * speed, easing: "ease-in" }).finished.then(() => {
+          tiles[i].dataset.face = "";
+          tiles[i].animate({ transform: [turn(-90), turn(0)] }, { duration: 460 * speed, easing: spring });
+        }).catch(() => {});
+      },
+      async finish() {
+        progress = 1;
+        while (turned < count) await wait(20);
+        await wait(520 * speed);
+        board.dataset.whole = "";
+        await wait(520 * speed);
+      },
+      leave(delay) {
+        tiles.forEach((tile, i) => tile.animate({ scale: [1, 0], opacity: [1, 1, 0] },
+          { duration: 260 * speed, delay: Math.max(0, delay - 340 * speed) + (i % side + Math.floor(i / side)) * 22, easing: "ease-in", fill: "forwards" }));
+      },
+    };
+  },
+
+  /** Words on a turning drum that stops at the name. Give `words`, and `text` for the last one. */
+  drum(stage, { style: { spring, speed }, words = [], text = document.title }) {
+    const lines = [...words, text].map(word => typeof word === "string" ? { text: word } : word);
+    const drum = element("wa-drum", stage), angle = 34;
+    const longest = Math.max(...lines.map(line => [...line.text].length));
+    drum.style.setProperty("--count", Math.max(4, longest));
+    const faces = lines.map(({ text, lang }) => {
+      const face = element("wa-face", drum);
+      face.textContent = text;
+      if (lang) face.lang = lang;
+      return face;
+    });
+    let at = -1, turnedAt = 0;
+    const turn = to => {
+      at = to;
+      turnedAt = performance.now();
+      faces.forEach((face, i) => {
+        const away = i - to;
+        face.style.transition = `transform ${520 * speed}ms ${spring}, opacity ${300 * speed}ms`;
+        face.style.transform = `rotateX(${Math.max(-90, Math.min(90, -away * angle))}deg) translateZ(1.75em)`;
+        face.style.opacity = away === 0 ? 1 : Math.abs(away) === 1 ? .22 : Math.abs(away) === 2 ? .07 : 0;
+      });
+    };
+    turn(0);
+    return {
+      set(progress) {
+        const to = Math.min(lines.length - 1, Math.floor(progress * lines.length));
+        if (to > at && performance.now() - turnedAt > 190 * speed) turn(at + 1);
+      },
+      async finish() {
+        while (at < lines.length - 1) { await wait(170 * speed); turn(at + 1); }
+        await wait(700 * speed);
+      },
+      leave(delay) {
+        setTimeout(() => {
+          turn(at + 3);
+          faces.forEach(face => { face.style.opacity = 0; });
+        }, Math.max(0, delay - 260 * speed));
+      },
+    };
+  },
+};
+
+/**
+ * Counts real loading: the page's fonts and images, plus any `assets`. Resolves whatever fails, so one bad file can't trap a visitor.
+ * @param {HTMLElement} content
+ * @param {string[]} assets
+ */
+function trackLoading(content, assets = []) {
+  const jobs = new Map();
+  const image = src => {
+    const picture = new Image();
+    picture.src = src;
+    return picture.decode();
+  };
+  document.fonts && jobs.set("fonts", document.fonts.ready);
+  for (const src of assets) jobs.set(src, /\.(png|jpe?g|webp|avif|gif|svg)([?#]|$)/i.test(src) || src.startsWith("data:image") ? image(src) : fetch(src).then(response => response.blob()));
+  content.querySelectorAll("img").forEach(picture => {
+    // A lazy image below the screen won't load until it is near, so don't wait for it.
+    const src = picture.currentSrc || picture.src;
+    if (src && !jobs.has(src) && (picture.loading !== "lazy" || picture.getBoundingClientRect().top < innerHeight)) jobs.set(src, picture.decode());
+  });
+  const state = { loaded: 0, total: jobs.size, get fraction() { return this.total ? this.loaded / this.total : 1; } };
+  jobs.forEach(job => Promise.resolve(job).catch(() => {}).then(() => { state.loaded++; }));
+  return state;
+}
+
+/**
+ * Covers the page while it loads, then opens it and starts the entrances.
+ *
+ *   runLoader({ indicator: "board", exit: "iris", text: "Acme" })
+ *
+ * indicator  pixels | counter | board | draw | pile | fill | block | dominoes | mosaic | drum
+ * exit       tiles | blinds | split | iris | fall | doors | peel | dissolve | steps | lift
+ * text, image, images, svg   what the indicator shows (see references/loaders.md)
+ * words      short words that change as loading goes on: ["Hello", { text: "नमस्ते", lang: "hi" }]
+ * assets     extra files to wait for
+ * minMs      shortest time on screen, so the motion can be read
+ * maxMs      longest wait before opening anyway
+ * once       "session" shows it once per visit, "always" on every full load
+ * content    what is underneath; everything else in <body> by default
+ *
+ * @param {{
+ *   indicator?: string, exit?: string, text?: string, image?: string, images?: string[], svg?: string,
+ *   words?: (string | { text: string, lang?: string })[], assets?: string[], minMs?: number, maxMs?: number,
+ *   once?: "session" | "always", content?: HTMLElement, onDone?: () => void
+ * }} [options]
+ * @returns {{ done: Promise<void>, stop: () => void }}
+ */
+function runLoader({
+  indicator = "pixels", exit = "tiles", words = [], assets = [], minMs = 1400, maxMs = 8000,
+  once = "session", content = document.body, onDone, ...show
+} = {}) {
+  const root = document.documentElement;
+  root.dataset.waReady = "";
+  const seen = () => { try { return sessionStorage.getItem("wa-seen"); } catch { return null; } };
+  if (prefersLess() || (once === "session" && seen())) {
+    root.classList.remove("wa-loading");
+    const stop = startReveal(content);
+    onDone?.();
+    return { done: Promise.resolve(), stop };
+  }
+
+  const style = readStyle();
+  const loader = document.createElement("div");
+  loader.className = "wa-loader";
+  loader.dataset.phase = "loading";
+  loader.setAttribute("role", "status");
+  loader.setAttribute("aria-label", "Loading");
+  const cover = loader.appendChild(document.createElement("canvas"));
+  const stage = loader.appendChild(document.createElement("div"));
+  stage.className = "wa-stage";
+  loader.style.background = "var(--wa-bg)";
+  document.body.append(loader);
+  root.classList.add("wa-locked");
+  root.classList.remove("wa-loading");
+  // The page underneath can't be tabbed into while it is covered.
+  const under = (content === document.body ? [...document.body.children] : [content]).filter(node => node !== loader && !node.inert && !/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(node.tagName));
+  under.forEach(node => { node.inert = true; });
+  const restore = history.scrollRestoration;
+  if (!location.hash) {
+    history.scrollRestoration = "manual";
+    scrollTo(0, 0);
+  }
+
+  const mark = (indicators[indicator] ?? indicators.pixels)(stage, { ...show, style, ...(indicator === "drum" && { words }) });
+  if (indicator === "drum") words = []; // The drum shows them itself.
+  const loading = trackLoading(content, [...assets, ...[show.image, ...(show.images ?? [])].filter(Boolean)]);
+
+  let wordBox = null, word = -1;
+  if (words.length) {
+    wordBox = document.createElement("div");
+    wordBox.className = "wa-words";
+    wordBox.dataset.with = indicator;
+    wordBox.setAttribute("aria-hidden", "true");
+    stage.append(wordBox);
+  }
+  function say(index) {
+    if (!wordBox || index === word) return;
+    word = index;
+    wordBox.querySelectorAll(".wa-leave").forEach(node => node.remove());
+    wordBox.lastElementChild?.classList.add("wa-leave");
+    if (index >= words.length) return;
+    const { text, lang } = typeof words[index] === "string" ? { text: words[index] } : words[index];
+    const line = document.createElement("span");
+    if (lang) line.lang = lang;
+    line.append(letters(text).fragment);
+    wordBox.append(line);
+  }
+
+  let frame = 0, hurried = false, stopReveal = () => {}, stopped = false;
+  const hurry = event => { if (event.type !== "keydown" || event.key === "Escape" || event.key === "Enter") hurried = true; };
+  addEventListener("pointerdown", hurry);
+  addEventListener("keydown", hurry);
+
+  function cleanUp() {
+    cancelAnimationFrame(frame);
+    removeEventListener("pointerdown", hurry);
+    removeEventListener("keydown", hurry);
+    mark.stop?.();
+    loader.remove();
+    under.forEach(node => { node.inert = false; });
+    root.classList.remove("wa-locked");
+    history.scrollRestoration = restore;
+  }
+
+  const done = new Promise(resolve => {
+    const startedAt = performance.now();
+    let finishing = false, opening = null, openedAt = 0, last = 0;
+
+    function open() {
+      if (stopped) return;
+      // Counted once it has really played, so a remount doesn't skip it.
+      try { sessionStorage.setItem("wa-seen", "1"); } catch { /* private mode */ }
+      const { width, height } = fitScreen(cover);
+      opening = (exits[exit] ?? exits.tiles)(width, height, style);
+      openedAt = performance.now();
+      opening.draw(cover.getContext("2d"), 0);
+      loader.style.background = "none";
+      loader.dataset.phase = "opening";
+      under.forEach(node => { node.inert = false; });
+      mark.leave(opening.delayAt(width / 2, height / 2));
+      stopReveal = startReveal(content, { delayAt: (x, y) => openedAt - performance.now() + opening.delayAt(x, y), until: openedAt + opening.ms });
+    }
+
+    function tick(now) {
+      const time = now - startedAt;
+      if (!finishing) {
+        const real = hurried || time > maxMs ? 1 : loading.fraction;
+        // Time and downloads count together; it never claims more than has loaded.
+        const target = Math.min(real, hurried ? 1 : span(time, 0, minMs));
+        last = Math.max(last, target);
+        mark.set(last, real < span(time, 0, minMs));
+        if (last < 1) say(Math.min(words.length - 1, Math.floor(last * words.length)));
+        else {
+          finishing = true;
+          if (words.length) say(words.length - 1);
+          setTimeout(() => {
+            if (indicator !== "pixels") return;
+            say(words.length); // The picture lands where the word was.
+          }, 260 * style.speed);
+          mark.finish().then(open);
+        }
+      }
+      mark.frame?.(now);
+      if (opening) {
+        const ctx = cover.getContext("2d");
+        ctx.clearRect(0, 0, cover.width, cover.height);
+        if (now - openedAt >= opening.ms) {
+          cleanUp();
+          document.dispatchEvent(new CustomEvent("wa:done"));
+          onDone?.();
+          return resolve();
+        }
+        opening.draw(ctx, Math.max(0, now - openedAt));
+        if (wordBox && indicator !== "pixels") say(words.length);
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+  });
+
+  return {
+    done,
+    /** For frameworks: call when the component goes away. */
+    stop() {
+      stopped = true;
+      if (loader.isConnected) cleanUp();
+      stopReveal();
+    },
+  };
+}
+
+/*
+ * Transitions for things people press: they lift, turn over and land in their new place.
+ * Every one takes your own change to the page and plays the way from before to after, so
+ * the page is always right, even if the motion is off or cut short.
+ */
+const mid = box => [box.left + box.width / 2, box.top + box.height / 2];
+const settled = animation => animation.finished.catch(() => {});
+
+/** A layer over everything, dialogs included, for things in flight. */
+function openAir() {
+  const air = document.createElement("div");
+  air.className = "wa-air";
+  air.setAttribute("aria-hidden", "true");
+  document.body.append(air);
+  if (air.showPopover) {
+    air.popover = "manual";
+    air.showPopover();
+  }
+  return air;
+}
+
+/** A copy with its canvases drawn, which a clone alone leaves empty. */
+function clone(element) {
+  const copy = element.cloneNode(true);
+  const from = element.matches("canvas") ? [element] : element.querySelectorAll("canvas");
+  const to = copy.matches("canvas") ? [copy] : copy.querySelectorAll("canvas");
+  from.forEach((canvas, i) => canvas.width && canvas.height && to[i].getContext("2d")?.drawImage(canvas, 0, 0));
+  return copy;
+}
+
+/** A still copy that keeps its look anywhere on the page, whatever its styles depend on. */
+function picture(element, box = element.getBoundingClientRect()) {
+  const copy = clone(element);
+  const from = [element, ...element.querySelectorAll("*")];
+  const to = [copy, ...copy.querySelectorAll("*")];
+  from.forEach((node, i) => {
+    const css = getComputedStyle(node), target = to[i];
+    let look = "";
+    for (const name of css) if (!/^(animation|transition|view-transition|-webkit-locale|inline-size|block-size|(min|max)-|inset-|margin-(block|inline)|perspective-origin|transform-origin)/.test(name)) look += `${name}:${css.getPropertyValue(name)};`;
+    target.style.cssText = look;
+    target.style.animation = target.style.transition = "none";
+    target.removeAttribute("id");
+    target.removeAttribute("data-wa");
+    if (node instanceof HTMLImageElement) target.decoding = "sync";
+  });
+  Object.assign(copy.style, {
+    position: "absolute", left: `${box.left}px`, top: `${box.top}px`, right: "auto", bottom: "auto", margin: 0, boxSizing: "border-box",
+    width: `${box.width}px`, height: `${box.height}px`, transform: "none", visibility: "visible", opacity: 1,
+  });
+  return copy;
+}
+
+/**
+ * Keyframes for an element whose own place is `base`, going from one box to another.
+ * `turns` counts half turns. The face always looks at the viewer: it changes sides while it is
+ * edge-on, so text is never seen backwards. `swap` gives the moment that happens.
+ */
+function flight(base, from, to, { turns = 1, axis = "X", rise, grow = .1, steep = 2.65 } = {}) {
+  const [bx, by] = mid(base), [fx, fy] = mid(from), [tx, ty] = mid(to);
+  const far = Math.hypot(tx - fx, ty - fy);
+  rise ??= Math.min(150, 26 + far * .2);
+  const way = tx < fx ? -1 : 1;
+  const between = (a, b, p) => a + (b - a) * p;
+  const at = (t, side = 0) => {
+    const p = glide(t, steep);
+    // A small dip before it leaves, then an arc.
+    const y = between(fy, ty, p) - Math.sin(Math.PI * p) * rise + Math.sin(Math.PI * span(t, 0, .22)) * Math.min(7, rise * .12);
+    const lift = 1 + Math.sin(Math.PI * p) * grow;
+    const raw = turns * 180 * glide(span(t, .06, .94), steep * .85);
+    let angle = ((raw + 90) % 180 + 180) % 180 - 90;
+    if (side) angle = side * 90;
+    const lean = Math.sin(Math.PI * 2 * p) * Math.min(7, far * .02) * way;
+    return `translate(${(between(fx, tx, p) - bx).toFixed(2)}px, ${(y - by).toFixed(2)}px) perspective(1100px) rotate(${lean.toFixed(2)}deg) rotate${axis}(${(axis === "X" ? angle : angle * way).toFixed(2)}deg) scale(${(between(from.width, to.width, p) / base.width * lift).toFixed(4)}, ${(between(from.height, to.height, p) / base.height * lift).toFixed(4)})`;
+  };
+  const steps = 36, frames = [];
+  let swap = .5, before = 0;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const half = Math.floor((turns * 180 * glide(span(t, .06, .94), steep * .85) + 90) / 180);
+    if (half > before) {
+      const offset = (i - .5) / steps;
+      if (before === 0) swap = offset;
+      frames.push({ offset, transform: at(offset, 1) }, { offset, transform: at(offset, -1) });
+      before = half;
+    }
+    frames.push({ offset: t, transform: at(t) });
+  }
+  return { frames, swap, far };
+}
+
+const looks = {
+  flip: { turns: 2, axis: "X" }, // up and over, end on end
+  spin: { turns: 2, axis: "Y" }, // around like a coin
+  toss: { turns: 4, axis: "X", rise: 170, grow: .16 },
+  slide: { turns: 0, grow: .04 },
+};
+/** Longer trips take longer, but not in proportion. */
+const tripMs = (far, speed) => Math.min(980, 430 + far * .55) * speed;
+
+/**
+ * Sends a copy of `element` to `target`, where it shrinks in: into the bag, the inbox, the
+ * favourites. The original stays. Change the count when the promise resolves.
+ *   await flyTo(photo, bagButton, { how: "flip" })     how: flip | spin | toss | slide
+ * @param {Element} element
+ * @param {Element} target
+ * @param {{ how?: string }} [options]
+ */
+async function flyTo(element, target, { how = "flip" } = {}) {
+  if (prefersLess()) return;
+  const { speed, spring, steep } = readStyle();
+  const from = element.getBoundingClientRect(), goal = target.getBoundingClientRect();
+  const size = Math.min(1, Math.max(14, Math.min(goal.width, goal.height) * .55) / Math.max(from.width, from.height));
+  const [x, y] = mid(goal);
+  const to = { left: x - from.width * size / 2, top: y - from.height * size / 2, width: from.width * size, height: from.height * size };
+  const air = openAir(), copy = air.appendChild(picture(element, from));
+  const { frames, far } = flight(from, from, to, { steep, ...looks[how] ?? looks.flip });
+  const duration = tripMs(far, speed);
+  copy.animate({ opacity: [1, 1, 0], offset: [0, .9, 1] }, { duration, fill: "forwards" });
+  await settled(copy.animate(frames, { duration, fill: "forwards" }));
+  air.remove();
+  // The target gives a little as it catches.
+  target.animate({ scale: [".86", "1"] }, { duration: 460 * speed, easing: spring });
+}
+
+/** What items had before they were raised above the rest. */
+const lifts = new WeakMap();
+
+/**
+ * Plays any change of order or place: sort, filter, shuffle, a card moving to another list.
+ * Each item lifts, turns over and lands where it now belongs. New ones turn up, old ones turn away.
+ *   rearrange([todo, done], () => done.append(card))
+ * @param {Element | Element[]} containers
+ * @param {() => unknown} change must have updated the page when it returns or resolves
+ * @param {{ how?: string }} [options] how: flip | spin | toss | slide
+ */
+async function rearrange(containers, change, { how = "flip" } = {}) {
+  if (prefersLess()) return void await change();
+  const { speed, spring, step, steep } = readStyle();
+  const lists = [containers].flat();
+  const items = () => lists.flatMap(list => [...list.children]).filter(item => item.getClientRects().length);
+  const seen = box => box.bottom > -80 && box.top < innerHeight + 80;
+  // Where things look to be right now, even halfway through an earlier move.
+  const home = new Map(items().map(item => [item, item.parentElement]));
+  const before = new Map(items().map(item => [item, item.getBoundingClientRect()]));
+  // Any of them may be about to go, so each leaves a plain clone; only those that do go are drawn.
+  const clones = new Map([...before].filter(([, box]) => seen(box)).slice(0, 80).map(([item]) => [item, clone(item)]));
+  await change();
+  before.forEach((_, item) => item.getAnimations().filter(animation => animation.id === "wa-move").forEach(animation => animation.cancel()));
+
+  const now = items(), moves = [], over = [];
+  now.forEach(item => {
+    const from = before.get(item), to = item.getBoundingClientRect();
+    if (!from) return moves.push([item, [{ opacity: 0, transform: "perspective(700px) rotateX(-90deg)" }, { opacity: 1, transform: "perspective(700px)" }], 520, spring]);
+    if (Math.abs(from.left - to.left) + Math.abs(from.top - to.top) + Math.abs(from.width - to.width) < 1 || !(seen(from) || seen(to))) return;
+    // Between lists, only what changes list turns over; its neighbours just close the gap.
+    const moved = home.get(item) !== item.parentElement;
+    const look = lists.length > 1 && !moved ? looks.slide : looks[how] ?? looks.flip;
+    if (moved) over.push(item);
+    const { frames, far } = flight(to, from, to, { steep, ...look, rise: look === looks.slide ? 0 : Math.min(46, 14 + Math.hypot(from.left - to.left, from.top - to.top) * .12) });
+    moves.push([item, frames, tripMs(far, 1), "linear"]);
+  });
+  // It passes over everything else on its way.
+  over.forEach(item => {
+    if (!lifts.has(item)) lifts.set(item, [item.style.position, item.style.zIndex]);
+    if (getComputedStyle(item).position === "static") item.style.position = "relative";
+    item.style.zIndex = 9;
+  });
+  const gone = [...clones].filter(([item]) => !now.includes(item)).map(([item, stand]) => {
+    // It stands in its old list for a moment, to be styled like the others there.
+    const box = before.get(item);
+    Object.assign(stand.style, { width: `${box.width}px`, height: `${box.height}px`, boxSizing: "border-box" });
+    home.get(item).append(stand);
+    const copy = picture(stand, box);
+    stand.remove();
+    return copy;
+  });
+  const air = gone.length ? openAir() : null;
+  const leaving = gone.map((copy, i) => {
+    air.append(copy);
+    return settled(copy.animate({ transform: ["perspective(700px)", "perspective(700px) rotateX(90deg)"], opacity: [1, 1, 0] }, { duration: 260 * speed, delay: i * step * .4, easing: "ease-in", fill: "both" }));
+  });
+  const gap = Math.min(step * .5, 260 / Math.max(1, moves.length));
+  const moving = moves.map(([item, frames, ms, easing], i) => {
+    const animation = item.animate(frames, { id: "wa-move", duration: ms * speed, delay: i * gap * speed, easing, fill: "backwards" });
+    return settled(animation);
+  });
+  await Promise.all([...leaving, ...moving]);
+  moves.forEach(([item]) => {
+    // Pressed again meanwhile: the later move puts it back.
+    if (!lifts.has(item) || item.getAnimations().some(animation => animation.id === "wa-move")) return;
+    [item.style.position, item.style.zIndex] = lifts.get(item);
+    lifts.delete(item);
+  });
+  air?.remove();
+}
+
+const flips = new WeakMap();
+
+/**
+ * Turns something over in place, with the new content on its other side: monthly to yearly
+ * prices, a question to its answer, one language to another. Give a list and they go in a wave.
+ *   flipTo(cards, () => showYearly())
+ * @param {Element | Iterable<Element>} elements
+ * @param {() => unknown} change must have updated the page when it returns or resolves
+ * @param {{ axis?: "X" | "Y" }} [options]
+ */
+async function flipTo(elements, change, { axis = "X" } = {}) {
+  if (prefersLess()) return void await change();
+  const { speed, spring, step } = readStyle();
+  const list = elements instanceof Element ? [elements] : [...elements];
+  const old = list.map(element => picture(element));
+  await change();
+  const air = openAir(), turn = angle => `perspective(900px) rotate${axis}(${angle}deg)`;
+  await Promise.all(list.map(async (element, i) => {
+    const delay = i * step * speed, half = 210 * speed;
+    const copy = air.appendChild(old[i]);
+    // Pressed again before it had turned: this turn takes over.
+    flips.get(element)?.();
+    // The new side waits edge-on until the old one has turned away.
+    const arriving = element.animate({ transform: [turn(-90), turn(0)] }, { duration: 560 * speed, delay: delay + half, easing: spring, fill: "backwards" });
+    const going = copy.animate({ transform: [turn(0), turn(90)] }, { duration: half, delay, easing: "cubic-bezier(.5, 0, .9, .5)", fill: "both" });
+    const landed = settled(arriving);
+    flips.set(element, () => { arriving.cancel(); going.cancel(); copy.remove(); });
+    await settled(going);
+    copy.remove();
+    await landed;
+  }));
+  air.remove();
+}
+
+/**
+ * Picks up a card, turns it over and lays it down as a large panel; closing puts it back.
+ * `panel` should be a <dialog>: it brings keyboard focus, Escape and the page behind it with it.
+ *   const open = openCard(card, dialog);   …   open.close()
+ * @param {Element} card
+ * @param {HTMLElement} panel a <dialog>, or anything with the `hidden` attribute
+ * @param {{ how?: "flip" | "spin" | "grow", onClosed?: () => void }} [options]
+ * @returns {{ opened: Promise<void>, close: () => Promise<void> }}
+ */
+function openCard(card, panel, { how = "flip", onClosed } = {}) {
+  const dialog = panel instanceof HTMLDialogElement;
+  const less = prefersLess();
+  const { speed, steep, glide: ease } = readStyle();
+  const shape = how === "grow" ? { turns: 0, rise: 0, grow: 0 } : { turns: 1, axis: how === "spin" ? "Y" : "X", rise: 40, grow: .05 };
+  let running = [], closing = null, air = null;
+
+  const show = () => { if (dialog) panel.showModal(); else panel.hidden = false; };
+  const hide = () => { if (dialog) panel.close(); else panel.hidden = true; };
+
+  /** The card shows again, and has the keyboard focus back. */
+  const release = () => {
+    card.style.visibility = "";
+    if (!document.activeElement || document.activeElement === document.body || panel.contains(document.activeElement)) card.focus?.({ preventScroll: true });
+  };
+
+  /** Card and panel fly the same way, back to back; whichever faces the viewer is shown. */
+  function fly(back) {
+    const small = card.getBoundingClientRect(), large = panel.getBoundingClientRect();
+    air = openAir();
+    card.style.visibility = "";
+    const copy = air.appendChild(picture(card, small));
+    card.style.visibility = "hidden";
+    const front = flight(small, small, large, { steep, ...shape }), rear = flight(large, small, large, { steep, ...shape });
+    const duration = tripMs(Math.max(front.far, large.width - small.width), speed) * (back ? .85 : 1);
+    const timing = { duration, fill: "both", direction: back ? "reverse" : "normal" };
+    const cut = shape.turns ? [front.swap, front.swap] : [.3, .62];
+    running = [
+      copy.animate(front.frames, timing), panel.animate(rear.frames, timing),
+      copy.animate([{ opacity: 1 }, { opacity: 1, offset: cut[0] }, { opacity: 0, offset: cut[1] }, { opacity: 0 }], timing),
+      panel.animate([{ opacity: 0 }, { opacity: 0, offset: cut[0] }, { opacity: 1, offset: cut[1] }, { opacity: 1 }], timing),
+    ];
+    if (dialog) running.push(panel.animate({ opacity: [0, 1] }, { ...timing, easing: ease, pseudoElement: "::backdrop" }));
+    return Promise.all(running.map(settled));
+  }
+  const tidy = () => {
+    running.forEach(animation => animation.cancel());
+    running = [];
+    air?.remove();
+    air = null;
+  };
+
+  show();
+  const opened = less ? Promise.resolve() : fly(false).then(() => { if (!closing) tidy(); });
+
+  function close() {
+    return closing ??= (async () => {
+      panel.removeEventListener("cancel", onCancel);
+      panel.removeEventListener("click", onPress);
+      if (!less) {
+        if (running.length) {
+          // Closed while still opening: go back the way it came.
+          running.forEach(animation => animation.reverse());
+          await Promise.all(running.map(settled));
+        } else await fly(true);
+      }
+      card.style.visibility = "";
+      hide();
+      tidy();
+      release();
+      onClosed?.();
+    })();
+  }
+  // Closed some other way, such as a form inside it: the card still comes back.
+  panel.addEventListener("close", function onClose() {
+    if (dialog && panel.open) return; // The last word of an earlier opening.
+    panel.removeEventListener("close", onClose);
+    if (closing) return;
+    panel.removeEventListener("cancel", onCancel);
+    panel.removeEventListener("click", onPress);
+    closing = Promise.resolve();
+    tidy();
+    release();
+    onClosed?.();
+  });
+  const onCancel = event => { event.preventDefault(); close(); };
+  // On a dialog, a press outside its box lands on the dialog itself.
+  const onPress = event => {
+    if (!dialog || event.target !== panel) return;
+    const box = panel.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close();
+  };
+  panel.addEventListener("cancel", onCancel);
+  panel.addEventListener("click", onPress);
+  return { opened, close };
+}
+
+/** Shows a hidden menu, message or drawer with any entrance: comeIn(menu, "drop"). */
+function comeIn(element, kind = "rise") {
+  departing.delete(element);
+  element.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+  element.hidden = false;
+  element.style.removeProperty("--wa-spring");
+  element.style.removeProperty("--wa-glide");
+  element.dataset.wa = kind;
+  element.style.setProperty("--wa-delay", "0ms");
+  delete element.dataset.waOn;
+  void element.offsetWidth;
+  element.dataset.waOn = "";
+}
+
+const departing = new WeakSet();
+/** Sends it out the way it came in, a little faster, and hides it. */
+async function goOut(element) {
+  if (element.hidden || departing.has(element)) return;
+  const entrance = () => element.getAnimations({ subtree: true }).filter(animation => animation.animationName?.startsWith("wa-"));
+  if (!prefersLess() && element.dataset.waOn !== undefined) {
+    departing.add(element);
+    let animations = entrance().filter(animation => animation.playState === "running");
+    if (!animations.length) {
+      // Played backwards, an ease-out becomes a gentle start and a quick finish.
+      element.style.setProperty("--wa-spring", "ease-out");
+      element.style.setProperty("--wa-glide", "ease-out");
+      delete element.dataset.waOn;
+      void element.offsetWidth;
+      element.dataset.waOn = "";
+      animations = entrance();
+    } // Otherwise it was still arriving, and turns back from where it is.
+    animations.forEach(animation => { animation.effect.updateTiming({ fill: "both" }); animation.updatePlaybackRate(1.7); animation.reverse(); });
+    await Promise.all(animations.map(settled));
+    element.style.removeProperty("--wa-spring");
+    element.style.removeProperty("--wa-glide");
+    if (!departing.delete(element)) return; // Shown again meanwhile.
+  }
+  element.hidden = true;
+  delete element.dataset.waOn;
+}
+
+/** The loader's openings, used as a cover that closes and opens again. */
+function makeCover(exit, text) {
+  const cover = document.createElement("div");
+  cover.className = "wa-turn";
+  cover.setAttribute("aria-hidden", "true");
+  const canvas = cover.appendChild(document.createElement("canvas"));
+  // The next page may have other colours; this cover keeps the ones it was made with.
+  const look = readStyle();
+  cover.style.color = mix(look.ink, look.ink, 0);
+  document.body.append(cover);
+  const { ctx, width, height } = fitScreen(canvas);
+  const way = (exits[exit] ?? exits.tiles)(width, height, look);
+  const label = document.createElement("div");
+  if (text) {
+    label.className = "wa-stage wa-words";
+    label.style.inset = "0";
+    label.style.placeItems = "center";
+    label.style.fontSize = "clamp(34px, 6vw, 60px)";
+    cover.append(label);
+  }
+  const say = () => {
+    if (!text) return;
+    const line = document.createElement("span");
+    line.append(letters(text).fragment);
+    label.append(line);
+  };
+  const play = (closing, ms) => new Promise(resolve => {
+    const start = performance.now();
+    (function frame(now) {
+      const p = span(now, start, start + ms);
+      ctx.clearRect(0, 0, width, height);
+      const t = way.ms * (closing ? 1 - p : p);
+      if (t < way.ms) way.draw(ctx, t);
+      if (p < 1) requestAnimationFrame(frame); else resolve();
+    })(start);
+  });
+  return {
+    close: () => play(true, way.ms * .72).then(say),
+    shut() { way.draw(ctx, 0); say(); },
+    async open() {
+      label.firstElementChild?.classList.add("wa-leave");
+      await play(false, way.ms);
+      cover.remove();
+    },
+    remove: () => cover.remove(),
+  };
+}
+
+let turning = null;
+/**
+ * Changes the page or view behind a cover: it closes, you change things, it opens.
+ *   turnPage(() => router.push("/work"), { exit: "blinds", text: "Work" })
+ * @param {() => unknown} change resolves when the new page is there
+ * @param {{ exit?: string, text?: string }} [options]
+ */
+function turnPage(change, { exit = "tiles", text = "" } = {}) {
+  if (prefersLess()) return Promise.resolve(change());
+  // A second press while it turns waits for the first.
+  return turning = Promise.resolve(turning).catch(() => {}).then(async () => {
+    const cover = makeCover(exit, text);
+    try {
+      await cover.close();
+      afterNavigation();
+      const waited = performance.now();
+      await change();
+      if (text) await new Promise(resolve => setTimeout(resolve, Math.max(0, 480 - (performance.now() - waited))));
+      await cover.open();
+    } finally { cover.remove(); }
+  });
+}
+
+/**
+ * For sites of separate HTML pages: links inside the site close the cover, and the next page
+ * opens it. Call it on every page, before runLoader or startReveal. A link can name itself
+ * with data-wa-turn="Work", or opt out with data-wa-turn="off".
+ * @param {{ exit?: string }} [options]
+ */
+function linkPages({ exit = "tiles" } = {}) {
+  const store = { get: () => { try { return sessionStorage.getItem("wa-turn"); } catch { return null; } }, set: value => { try { value === null ? sessionStorage.removeItem("wa-turn") : sessionStorage.setItem("wa-turn", value); } catch { /* private mode */ } } };
+  const arrived = store.get();
+  store.set(null);
+  if (arrived !== null && !prefersLess()) {
+    const cover = makeCover(exit, arrived);
+    cover.shut();
+    afterNavigation();
+    document.documentElement.classList.remove("wa-loading");
+    const ready = document.readyState === "complete" ? Promise.resolve() : new Promise(resolve => addEventListener("load", resolve, { once: true }));
+    const named = new Promise(resolve => setTimeout(resolve, arrived ? 520 : 0));
+    Promise.race([Promise.all([ready, named]), new Promise(resolve => setTimeout(resolve, 2500))]).then(() => cover.open());
+  }
+  let leaving = null;
+  document.addEventListener("click", async event => {
+    const link = event.target.closest?.("a[href]");
+    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.target && link.target !== "_self" || link.hasAttribute("download") || link.dataset.waTurn === "off" || prefersLess()) return;
+    const to = new URL(link.href, location.href);
+    if (to.origin !== location.origin || to.pathname === location.pathname && to.search === location.search) return;
+    event.preventDefault();
+    if (leaving) return;
+    leaving = makeCover(exit, "");
+    await leaving.close();
+    store.set(link.dataset.waTurn ?? "");
+    location.href = to.href;
+  });
+  // Back brings the page as it was left, cover and all.
+  addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    leaving?.remove();
+    leaving = null;
+    store.set(null);
+  });
+}
+
+// Turns a character ("springy", "heavy") and a site's colours into style.css. Runs in Node and in the studio.
+
+const moods = {
+  springy: { bounce: .75, speed: 1, steep: 2.65, travel: 26, tilt: 1, step: 65, says: "quick, passes its mark a little, settles: portfolios, creative tools" },
+  crisp: { bounce: .12, speed: .72, steep: 2.4, travel: 18, tilt: .5, step: 40, says: "fast and exact, no show: dashboards, developer tools" },
+  playful: { bounce: 1, speed: 1.1, steep: 2.5, travel: 40, tilt: 1.5, step: 80, says: "big swings and visible bounce: games, kids, food" },
+  heavy: { bounce: 0, speed: 1.35, steep: 3.4, travel: 44, tilt: .8, step: 95, says: "slow to start, firm stop: luxury, architecture, film" },
+  calm: { bounce: 0, speed: 1.3, steep: 2, travel: 12, tilt: .3, step: 85, says: "short distances, soft landings: health, finance, reading" },
+  machine: { bounce: .35, speed: .8, steep: 4.6, travel: 22, tilt: .9, step: 34, says: "snaps between stops: hardware, transit, retro" },
+};
+
+const round = value => +value.toFixed(3);
+
+/** Overshooting spring: starts at once, passes 1 by an amount set by `bounce`, and settles. */
+const springAt = (t, bounce) => 1 - (1 - t) ** 4 * Math.cos((1.4 + bounce * 7.07) * t);
+const glideAt = (t, steep) => t ** steep / (t ** steep + (1 - t) ** steep);
+
+const linear = (curve, stops) => `linear(${Array.from({ length: stops + 1 }, (_, i) => round(curve(i / stops))).join(", ")})`;
+
+function springPeak(bounce) {
+  let peak = 1;
+  for (let t = 0; t <= 1; t += .005) peak = Math.max(peak, springAt(t, bounce));
+  return peak;
+}
+
+function channels(color) {
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(color?.trim() ?? "");
+  if (!hex) return null;
+  const full = hex[1].length === 3 ? [...hex[1]].map(c => c + c).join("") : hex[1];
+  return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16));
+}
+
+/** WCAG contrast of two hex colours, or null when either is a variable. */
+function contrast(a, b) {
+  const light = color => {
+    const parts = channels(color)?.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return parts && parts[0] * .2126 + parts[1] * .7152 + parts[2] * .0722;
+  };
+  const [x, y] = [light(a), light(b)];
+  return x === null || y === null || x === undefined || y === undefined ? null : (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+}
+
+/**
+ * options: mood, plus any of bg, ink, line, soft, font, weight, corner, bounce, speed, steep, travel, tilt, step,
+ * and dark: { selector, bg, ink } for a second theme when the site has no colour variables to follow.
+ */
+function makeStyle(options = {}) {
+  const mood = moods[options.mood] ? options.mood : "springy";
+  const v = { corner: .25, weight: 700, bg: "#ffffff", ink: "#111111", ...moods[mood] };
+  for (const [key, value] of Object.entries(options)) if (value !== undefined && value !== "") v[key] = value;
+  const bounce = Math.min(1.2, Math.max(0, +v.bounce));
+  const steep = Math.max(1, +v.steep);
+  const peak = springPeak(bounce);
+  const colors = ({ bg, ink, line, soft }) => `  --wa-bg: ${bg};
+  --wa-ink: ${ink};
+  --wa-line: ${line ?? "color-mix(in srgb, var(--wa-ink) 14%, var(--wa-bg))"};
+  --wa-soft: ${soft ?? "color-mix(in srgb, var(--wa-ink) 48%, var(--wa-bg))"};
+`;
+  let css = `/* Motion style: ${mood}. Made by the web-animation skill; edit the numbers or make it again. */
+:root {
+${colors(v)}${v.font ? `  --wa-font: ${v.font};\n` : ""}  --wa-weight: ${v.weight};
+  --wa-corner: ${+v.corner}; /* 0 square, .5 round */
+  --wa-speed: ${+v.speed}; /* multiplies every duration */
+  --wa-step: ${+v.step}ms; /* gap between neighbours */
+  --wa-travel: ${+v.travel}px;
+  --wa-tilt: ${+v.tilt}; /* multiplies every angle */
+  --wa-steep: ${steep}; /* the loader's copy of --wa-glide */
+  /* Arriving and settling${peak > 1.005 ? `: passes its mark by ${Math.round((peak - 1) * 100)}%` : ", with no bounce"}. */
+  --wa-spring: cubic-bezier(.3, ${round(1 + (peak - 1) * 3.2)}, .5, 1);
+  /* Crossing the screen: slow, fast, slow. */
+  --wa-glide: cubic-bezier(${round(Math.min(.95, .22 * steep))}, 0, ${round(Math.max(.05, 1 - .22 * steep))}, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --wa-spring: ${linear(t => springAt(t, bounce), 28)};
+    --wa-glide: ${linear(t => glideAt(t, steep), 24)};
+  }
+}
+`;
+  if (v.dark) css += `${v.dark.selector ?? '[data-theme="dark"]'} {\n${colors(v.dark)}}\n`;
+  return css;
+}
+
+// Makes original artwork and sounds from nothing but numbers. Runs in Node and in the studio.
+// Drawings use currentColor, so they take the site's own ink and follow its theme.
+
+/** Repeatable random numbers: the same seed always gives the same picture. */
+function seeded(seed = 1) {
+  let state = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ state >>> 15, 1 | state);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function noise(random, period) {
+  const points = Array.from({ length: 64 }, random);
+  return x => {
+    const at = x / period, i = Math.floor(at), f = at - i, s = f * f * (3 - 2 * f);
+    return points[(i % 64 + 64) % 64] * (1 - s) + points[((i + 1) % 64 + 64) % 64] * s;
+  };
+}
+
+/** Cells of one shade, joined into runs so the file stays small. */
+function cellsSvg(grid, columns, rows, shades) {
+  const paths = shades.map(() => "");
+  for (let y = 0; y < rows; y++) for (let x = 0; x < columns;) {
+    const shade = grid[y * columns + x];
+    let end = x + 1;
+    while (end < columns && grid[y * columns + end] === shade) end++;
+    if (shade) paths[shade - 1] += `M${x} ${y}h${end - x}v1H${x}z`;
+    x = end;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${columns} ${rows}" fill="currentColor" shape-rendering="crispEdges">${
+    paths.map((d, i) => d && `<path opacity="${shades[i]}" d="${d}"/>`).join("")}</svg>\n`;
+}
+
+const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+const dots = (x, y, amount) => amount > bayer[y % 4 * 4 + x % 4];
+
+const scenes = ["hills", "waves", "city", "clouds"];
+
+/** A wide pixel landscape for a banner, a footer or an empty state. */
+function scene(kind = "hills", { seed = 1, columns = 180, rows = 48, sky = true } = {}) {
+  const random = seeded(seed);
+  const grid = new Uint8Array(columns * rows);
+  const shades = [.16, .32, .55, .9];
+  const set = (x, y, shade) => { if (x >= 0 && x < columns && y >= 0 && y < rows) grid[y * columns + x] = shade; };
+
+  let moon = columns * .6;
+  if (sky && kind !== "clouds") {
+    for (let i = 0; i < columns / 7; i++) set(Math.floor(random() * columns), Math.floor(random() * rows * .6), 1 + Math.floor(random() * 3));
+    const mx = Math.floor(columns * (.15 + random() * .7)), my = Math.floor(rows * .24), r = Math.max(3, Math.round(rows * .11));
+    moon = mx;
+    const bite = random() < .5 ? -1 : 1;
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      if (x * x + y * y <= r * r && (x - bite * r * .55) ** 2 + (y + r * .3) ** 2 > r * r * .8) set(mx + x, my + y, 4);
+    }
+  }
+  if (kind === "hills") {
+    for (let layer = 0; layer < 3; layer++) {
+      const wide = noise(random, 30 - layer * 5), fine = noise(random, 7), grit = noise(random, 2.2);
+      for (let x = 0; x < columns; x++) {
+        const top = Math.round(rows * (.4 + layer * .19) - (wide(x) - .4) * rows * .5 - (fine(x) - .5) * rows * .14 - (grit(x) - .5) * 2);
+        for (let y = top; y < rows; y++) {
+          const depth = (y - top) / (rows - top + 1);
+          // Lit along the ridge, dissolving into dots toward the foot.
+          set(x, y, y === top ? layer + 2 : dots(x, y, depth * 1.15) ? 0 : layer + 1);
+        }
+      }
+    }
+  } else if (kind === "waves") {
+    const from = Math.floor(rows * .46);
+    for (let x = 0; x < columns; x++) set(x, from, 2);
+    for (let y = from + 1; y < rows; y++) {
+      const near = (y - from) / (rows - from);
+      // Dashes stretch and darken toward the viewer; under the moon they gather into its reflection.
+      for (let x = -Math.floor(random() * 20); x < columns;) {
+        const glow = Math.max(0, 1 - Math.abs(x - moon) / (5 + near * 13));
+        const dash = Math.round(1 + random() * (2 + near * 9)), gap = Math.round((2 + random() * (5 + near * 16)) * (1 - glow * .75));
+        for (let dx = 0; dx < dash; dx++) set(x + dx, y, glow > .25 ? 4 : near > .6 ? 3 : near > .25 ? 2 : 1);
+        x += dash + Math.max(1, gap);
+      }
+    }
+  } else if (kind === "city") {
+    for (let layer = 0; layer < 2; layer++) for (let x = -2; x < columns;) {
+      const width = 5 + Math.floor(random() * 9), gap = Math.floor(random() * 2);
+      const height = Math.floor(rows * (layer ? .16 + random() * .36 : .34 + random() * .38));
+      const top = rows - height, windows = random();
+      for (let dx = 0; dx < width; dx++) for (let y = top; y < rows; y++) {
+        const wall = dx === 0 || dx === width - 1 || y === top;
+        const pane = dx % 2 === 1 && (y - top) % 3 === 2 && dx < width - 1;
+        set(x + dx, y, wall ? layer + 2 : pane && layer && random() < windows ? 4 : layer ? 0 : 1);
+      }
+      if (layer && random() < .35) for (let y = 1; y < 5; y++) set(x + (width >> 1), top - y, 3);
+      x += width + gap;
+    }
+  } else {
+    for (let i = 0; i < columns / 30; i++) {
+      const cx = random() * columns, cy = rows * (.2 + random() * .6), size = 8 + random() * 10;
+      for (let puff = 0; puff < 6; puff++) {
+        const px = cx + (puff - 2.5) * size * .55, r = size * (.35 + random() * .4) * (1 - Math.abs(puff - 2.5) * .16);
+        for (let y = Math.floor(cy - r); y <= cy; y++) for (let x = Math.floor(px - r); x <= px + r; x++) {
+          if ((x - px) ** 2 + (y - cy) ** 2 <= r * r) set(x, y, y < cy - r * .55 ? 3 : dots(x, y, .6) ? 2 : 1);
+        }
+      }
+    }
+  }
+  return cellsSvg(grid, columns, rows, shades);
+}
+
+const patterns = ["dots", "grid", "crosses", "steps", "grain"];
+
+/** A tile that repeats without seams. Use it as a CSS mask over a colour, or inline. */
+function pattern(kind = "dots", { seed = 1, size = 24 } = {}) {
+  const s = size, h = s / 2;
+  const svg = (body, side = s) => `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}" viewBox="0 0 ${side} ${side}">${body}</svg>\n`;
+  const line = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges"/>`;
+  if (kind === "grid") return svg(line(`M.5 0V${s}M0 .5H${s}`));
+  if (kind === "crosses") return svg(line(`M${h + .5} ${h - 3}v7M${h - 3} ${h + .5}h7`));
+  if (kind === "steps") return svg(line(`M0 ${h + .5}h${h}V.5h${h}`));
+  if (kind === "grain") {
+    const random = seeded(seed), side = 96;
+    let d = "";
+    for (let i = 0; i < 900; i++) d += `M${Math.floor(random() * side)} ${Math.floor(random() * side)}h1v1h-1z`;
+    return svg(`<path fill="currentColor" d="${d}"/>`, side);
+  }
+  return svg(`<circle cx="${h}" cy="${h}" r="1.2" fill="currentColor"/>`);
+}
+
+const hex = (r, g, b) => `#${[r, g, b].map(v => v.toString(16).padStart(2, "0")).join("")}`;
+
+/** Shrinks a canvas or image to a grid of colours. null where it is see-through. */
+function pixelate(source, side = 12) {
+  const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height, crop = Math.min(w, h);
+  // Halved step by step: one big shrink skips most of the picture.
+  let from = document.createElement("canvas");
+  from.width = from.height = crop;
+  from.getContext("2d").drawImage(source, (w - crop) / 2, (h - crop) / 2, crop, crop, 0, 0, crop, crop);
+  while (from.width > side) {
+    const next = document.createElement("canvas");
+    next.width = next.height = Math.max(side, Math.ceil(from.width / 2));
+    next.getContext("2d", { willReadFrequently: true }).drawImage(from, 0, 0, next.width, next.width);
+    from = next;
+  }
+  const { data } = from.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, side, side);
+  return { side, colors: Array.from({ length: side * side }, (_, i) => data[i * 4 + 3] < 110 ? null : hex(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])) };
+}
+
+/** The grid as an SVG. With `ink`, dark cells become the site's ink and light ones stay empty. */
+function pixelsSvg({ side, colors }, { ink = false } = {}) {
+  const luma = c => c === null ? 1 : (parseInt(c.slice(1, 3), 16) * .3 + parseInt(c.slice(3, 5), 16) * .59 + parseInt(c.slice(5, 7), 16) * .11) / 255;
+  if (ink) {
+    const grid = colors.map(c => { const d = 1 - luma(c); return d < .15 ? 0 : d < .4 ? 1 : d < .65 ? 2 : d < .85 ? 3 : 4; });
+    return cellsSvg(grid, side, side, [.25, .5, .75, 1]);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges">${
+    colors.map((c, i) => c ? `<path fill="${c}" d="M${i % side} ${Math.floor(i / side)}h1v1h-1z"/>` : "").join("")}</svg>\n`;
+}
+
+/** Letters or a sign drawn onto a canvas, to pixelate or dither. */
+function textMark(text, { font = "sans-serif", weight = 800, size = 512 } = {}) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = canvas.height = size;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = "#000";
+  ctx.font = `${weight} ${size}px ${font}`;
+  let box = ctx.measureText(text);
+  const fit = Math.min(size / (box.actualBoundingBoxLeft + box.actualBoundingBoxRight), size / (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent)) * .98;
+  ctx.font = `${weight} ${size * fit}px ${font}`;
+  box = ctx.measureText(text);
+  ctx.fillText(text, (size - box.actualBoundingBoxLeft - box.actualBoundingBoxRight) / 2 + box.actualBoundingBoxLeft, (size + box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2);
+  return canvas;
+}
+
+/** A photo as one-colour dots on nothing. As a CSS mask it takes any colour and follows the theme. */
+function dither(source, { width = 640, cell = 2, contrast = 1.15, invert = false } = {}) {
+  const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height;
+  const columns = Math.round(width / cell), rows = Math.round(columns * h / w);
+  const small = document.createElement("canvas");
+  small.width = columns;
+  small.height = rows;
+  const ctx = small.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, columns, rows);
+  const image = ctx.getImageData(0, 0, columns, rows);
+  const light = Float32Array.from({ length: columns * rows }, (_, i) => {
+    const [r, g, b, a] = image.data.subarray(i * 4, i * 4 + 4);
+    const value = ((r * .3 + g * .59 + b * .11) / 255 - .5) * contrast + .5;
+    return (invert ? 1 - value : value) * (a / 255) + (1 - a / 255);
+  });
+  // Atkinson: passes on only part of the error, which keeps blacks and whites clean.
+  for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
+    const i = y * columns + x, on = light[i] < .5, error = (light[i] - (on ? 0 : 1)) / 8;
+    for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]]) {
+      if (x + dx >= 0 && x + dx < columns && y + dy < rows) light[i + dy * columns + dx] += error;
+    }
+    image.data.set([0, 0, 0, on ? 255 : 0], i * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  const out = document.createElement("canvas");
+  out.width = columns * cell;
+  out.height = rows * cell;
+  const large = out.getContext("2d");
+  large.imageSmoothingEnabled = false;
+  large.drawImage(small, 0, 0, out.width, out.height);
+  return out;
+}
+
+const sounds = ["tap", "tick", "flip", "pop", "land", "whoosh", "chime"];
+
+/** A short interface sound as the bytes of a WAV file. */
+function sound(kind = "tap", { seed = 1, volume = .7 } = {}) {
+  const rate = 44100, random = seeded(seed), tau = Math.PI * 2;
+  const recipes = {
+    tap: [.07, t => Math.sin(tau * (190 + 260 * Math.exp(-t * 160)) * t) * Math.exp(-t * 70) + hiss(.25) * Math.exp(-t * 420) * .7],
+    tick: [.035, t => Math.sin(tau * 2300 * t) * Math.exp(-t * 230) * .5 + hiss(.8) * Math.exp(-t * 700) * .5],
+    flip: [.1, t => hiss(.45) * (Math.exp(-t * 130) + .7 * Math.exp(-Math.abs(t - .045) * 260))],
+    pop: [.11, t => Math.sin(tau * (320 * t + 2600 * t * t)) * Math.exp(-t * 42)],
+    land: [.24, t => Math.sin(tau * (62 * t + 1.6 * (1 - Math.exp(-t * 45)))) * Math.exp(-t * 19) + hiss(.12) * Math.exp(-t * 90) * .6],
+    whoosh: [.42, t => hiss(.05 + .3 * Math.sin(Math.PI * t / .42) ** 2) * Math.sin(Math.PI * t / .42) ** 2 * 1.4],
+    chime: [.9, t => [[784, 1], [1175, .55], [1568, .3], [2349, .14]].reduce((sum, [hz, part], i) => sum + Math.sin(tau * hz * t) * part * Math.exp(-t * (5 + i * 2.6)), 0) * Math.min(1, t * 400)],
+  };
+  let held = 0;
+  // Noise through a one-pole filter: a small number is dull, a large one bright.
+  const hiss = bright => held += (random() * 2 - 1 - held) * bright;
+  const [seconds, wave] = recipes[kind] ?? recipes.tap;
+  const samples = Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => wave(i / rate));
+  const peak = samples.reduce((most, s) => Math.max(most, Math.abs(s)), 1e-6);
+  const bytes = new Uint8Array(44 + samples.length * 2), view = new DataView(bytes.buffer);
+  const word = (at, text) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  word(0, "RIFF"); view.setUint32(4, bytes.length - 8, true); word(8, "WAVEfmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  word(36, "data"); view.setUint32(40, samples.length * 2, true);
+  samples.forEach((s, i) => {
+    // The last few milliseconds fade, so it never ends in a click.
+    const tail = Math.min(1, (samples.length - i) / 200);
+    view.setInt16(44 + i * 2, s / peak * volume * tail * 32767, true);
+  });
+  return bytes;
+}
+
+{
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const state = { mood: "springy", bg: "#f3efe6", ink: "#17212b", corner: .25, indicator: "pixels", exit: "tiles", scene: "hills", pattern: "crosses", seed: 3 };
+let picture = "", logo = "", source = null;
+
+// Style
+const sliders = ["bounce", "speed", "tilt", "corner"];
+function paint() {
+  $("#style").textContent = makeStyle(state);
+  $(".says").textContent = moods[state.mood].says;
+  $$(".moods button").forEach(button => button.setAttribute("aria-pressed", button.textContent === state.mood));
+  for (const name of sliders) {
+    const input = $(`[name="${name}"]`);
+    input.value = state[name];
+    $("output", input.parentElement).textContent = name === "bounce" ? `${Math.round((springPeak(state.bounce) - 1) * 100)}% over` : (+state[name]).toFixed(2);
+  }
+  $('[name="bg"]').value = state.bg;
+  $('[name="ink"]').value = state.ink;
+  const curve = (at, x0) => "M" + Array.from({ length: 47 }, (_, i) => `${(x0 + i * 2).toFixed(1)} ${(90 - at(i / 46) * 64).toFixed(1)}`).join("L");
+  $(".curves .spring").setAttribute("d", curve(t => springAt(t, state.bounce), 0));
+  $(".curves .glide").setAttribute("d", curve(t => glideAt(t, state.steep), 108));
+}
+function setMood(mood) {
+  const { bounce, speed, steep, travel, tilt, step } = moods[mood];
+  Object.assign(state, { mood, bounce, speed, steep, travel, tilt, step });
+  paint();
+}
+for (const mood of Object.keys(moods)) {
+  const button = Object.assign(document.createElement("button"), { type: "button", textContent: mood });
+  button.onclick = () => { setMood(mood); playAll(); };
+  $(".moods").append(button);
+}
+for (const name of [...sliders, "bg", "ink"]) $(`[name="${name}"]`).oninput = event => { state[name] = event.target.type === "color" ? event.target.value : +event.target.value; paint(); };
+const swapColors = () => { [state.bg, state.ink] = [state.ink, state.bg]; paint(); };
+$(".swap").onclick = swapColors;
+setMood("springy");
+
+// Loader
+const labels = {
+  indicator: { pixels: "Pixels", counter: "Counter", board: "Station board", draw: "Drawn logo", pile: "Dealt pile", fill: "Filling name", block: "Tipping block", dominoes: "Dominoes", mosaic: "Mosaic", drum: "Word drum" },
+  exit: { tiles: "Flipping tiles", blinds: "Blinds", split: "Split", iris: "Iris", fall: "Falling columns", doors: "Doors", peel: "Page peel", dissolve: "Dissolve", steps: "Steps", lift: "Lifted cloth" },
+};
+for (const [name, options] of Object.entries(labels)) for (const [value, label] of Object.entries(options)) {
+  const button = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+  button.setAttribute("aria-pressed", state[name] === value);
+  button.onclick = () => {
+    state[name] = value;
+    $$(`[data-name="${name}"] button`).forEach(other => other.setAttribute("aria-pressed", other === button));
+  };
+  $(`[data-name="${name}"]`).append(button);
+}
+const readFile = (file, as) => new Promise(resolve => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader[as](file);
+});
+$('[name="picture"]').onchange = async ({ target }) => {
+  const [file] = target.files;
+  if (!file) return;
+  target.nextElementSibling.textContent = file.name;
+  picture = await readFile(file, "readAsDataURL");
+  logo = file.type === "image/svg+xml" ? await readFile(file, "readAsText") : "";
+};
+const sampleLogo = '<svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="60" r="26"/><path d="M18 78C2 98 22 104 52 86S122 24 104 14 62 22 40 42"/><circle cx="92" cy="34" r="6"/></svg>';
+function loaderOptions() {
+  const text = $('[name="text"]').value.trim() || "Orbit";
+  const options = { indicator: state.indicator, exit: state.exit };
+  if (!["counter", "dominoes"].includes(state.indicator)) options.text = text;
+  if (state.indicator === "draw") { delete options.text; options.svg = logo || sampleLogo; }
+  if (picture && ["pixels", "mosaic"].includes(state.indicator)) options.image = picture;
+  if (picture && state.indicator === "pile") options.images = [picture];
+  const words = $('[name="words"]').value.split(",").map(word => word.trim()).filter(Boolean);
+  if (words.length && ["pixels", "drum"].includes(state.indicator)) options.words = words;
+  return options;
+}
+$(".play").onclick = () => {
+  const back = scrollY;
+  runLoader({ ...loaderOptions(), once: "always", minMs: 1700 }).done.then(() => { scrollTo({ top: back, behavior: "instant" }); $(".play").focus({ preventScroll: true }); });
+  playAll(900 * state.speed);
+};
+
+// Transitions
+function picks(name, list, first = list[0]) {
+  state[name] = first;
+  for (const value of list) {
+    const button = Object.assign(document.createElement("button"), { type: "button", textContent: value });
+    button.setAttribute("aria-pressed", value === first);
+    button.onclick = () => {
+      state[name] = value;
+      $$(`[data-pick="${name}"] button`).forEach(other => other.setAttribute("aria-pressed", other === button));
+    };
+    $(`[data-pick="${name}"]`).append(button);
+  }
+}
+picks("how", ["flip", "spin", "toss", "slide"]);
+picks("open", ["flip", "spin", "grow"]);
+picks("kind", ["drop", "stamp", "swing", "rise", "tumble"]);
+$(".product").innerHTML = '<svg viewBox="0 0 72 72" fill="currentColor"><path d="M10 14h40v36a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10z"/><path d="M52 22h4a10 10 0 0 1 0 22h-4" fill="none" stroke="currentColor" stroke-width="6"/></svg>';
+let bagged = 0;
+rollNumber($(".bagCount"));
+$(".add").onclick = async () => { await flyTo($(".product"), $(".bag"), { how: state.how }); rollNumber($(".bagCount"), String(++bagged)); };
+["hills", "city", "waves"].forEach((kind, i) => {
+  const art = scene(kind, { seed: 7 + i * 4, columns: 72, rows: 54 });
+  const card = Object.assign(document.createElement("button"), { type: "button", className: "shot", innerHTML: `${art}<span>${kind}</span>` });
+  card.onclick = () => {
+    $(".sheetArt").innerHTML = art;
+    $(".sheet h3").textContent = kind;
+    const open = openCard(card, $(".sheet"), { how: state.open });
+    $(".closeSheet").onclick = open.close;
+  };
+  $(".shots").append(card);
+});
+$(".lists").onclick = event => {
+  const row = event.target.closest("li");
+  if (row) rearrange([$(".todo"), $(".done")], () => (row.parentElement === $(".todo") ? $(".done") : $(".todo")).append(row), { how: "flip" });
+};
+$(".tiles").innerHTML = Array.from({ length: 12 }, (_, i) => `<li style="--n:${i % 5}">${i + 1}</li>`).join("");
+const sorts = {
+  shuffle: tiles => tiles.map(tile => [Math.random(), tile]).sort((a, b) => a[0] - b[0]).map(([, tile]) => tile),
+  order: tiles => tiles.sort((a, b) => a.textContent - b.textContent),
+  odd: tiles => tiles,
+};
+$$("[data-sort]").forEach(button => {
+  button.onclick = () => rearrange($(".tiles"), () => {
+    const { sort } = button.dataset, tiles = $$(".tiles li"), odd = sort === "odd" && !tiles.some(tile => tile.hidden);
+    if (sort === "odd") tiles.forEach(tile => { tile.hidden = odd && tile.textContent % 2 === 0; });
+    $(".tiles").append(...sorts[sort](tiles));
+  }, { how: button.dataset.sort === "shuffle" ? "spin" : "flip" });
+});
+$(".yearly").onclick = () => flipTo($$(".plans > div"), () => {
+  const yearly = $(".yearly").getAttribute("aria-pressed") !== "true";
+  $(".yearly").setAttribute("aria-pressed", yearly);
+  $$(".plans > div").forEach((plan, i) => {
+    plan.classList.toggle("year", yearly);
+    $("b", plan).textContent = `$${[9, 29, 79][i] * (yearly ? 10 : 1)}`;
+    $("small", plan).textContent = yearly ? "a year" : "a month";
+  });
+});
+$(".menuButton").onclick = event => {
+  const open = event.currentTarget.getAttribute("aria-expanded") !== "true";
+  event.currentTarget.setAttribute("aria-expanded", open);
+  if (open) comeIn($(".menu"), state.kind); else goOut($(".menu"));
+};
+let noted;
+$(".noteButton").onclick = () => {
+  comeIn($(".note"), state.kind);
+  clearTimeout(noted);
+  noted = setTimeout(() => goOut($(".note")), 1700);
+};
+$(".turn").onclick = () => turnPage(swapColors, { exit: state.exit, text: "Next page" });
+
+// Entrances
+const cells = `<i class="cells" data-wa="wave">${Array.from({ length: 84 }, (_, i) => `<i style="--v:${[12, 12, 30, 55, 100][i * 37 % 11 % 5]}"></i>`).join("")}</i>`;
+const samples = [
+  ["flip", '<i class="face" data-wa="flip"></i>'], ["tumble", '<i class="bar" data-wa="tumble"></i>'], ["deal", '<i class="bar" data-wa="deal"></i>'],
+  ["swing", '<i class="bar" data-wa="swing"></i>'], ["stand", '<i class="bar" data-wa="stand"></i>'], ["drop", '<i class="bar" data-wa="drop"></i>'],
+  ["stamp", '<i class="face" data-wa="stamp"></i>'], ["open", '<i class="bar" data-wa="open"></i>'], ["unroll", '<i class="bar" data-wa="unroll"></i>'],
+  ["slide", '<i class="rows" data-wa-each="slide"><i></i><i></i><i></i></i>', "data-wa-each"], ["rise", '<i class="bar" data-wa="rise"></i>'], ["line", '<i class="rule" data-wa="line"></i>'],
+  ["letters", '<b class="say" data-wa="letters">Letter by letter</b>'], ["words", '<b class="say" data-wa="words">One word at a time</b>'], ["flap", '<b class="say" data-wa="flap">Split flap</b>'],
+  ["roll", '<b class="say" data-wa="roll">2,480</b>'], ["wave", cells],
+];
+for (const [kind, markup, attribute = "data-wa"] of samples) {
+  const button = Object.assign(document.createElement("button"), { type: "button", className: "sample", innerHTML: `<span>${markup}</span><code>${attribute}="${kind}"</code>` });
+  button.onclick = () => replay($("span", button));
+  $(".grid").append(button);
+}
+startReveal(document.body);
+function playAll(delay = 0) {
+  setTimeout(() => $$(".sample").filter(sample => { const box = sample.getBoundingClientRect(); return box.bottom > 0 && box.top < innerHeight; }).forEach(sample => replay($("span", sample))), delay);
+}
+
+// Small touches
+rollNumber($(".total"));
+$(".number").onclick = () => rollNumber($(".total"), (1000 + Math.floor(Math.random() * 98000)).toLocaleString("en"));
+$(".night").onclick = event => openFrom(event.currentTarget, swapColors);
+$$('.touches a').forEach(link => { link.onclick = event => event.preventDefault(); });
+
+// Assets
+const urlOf = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+function save(name, data, type) {
+  const link = Object.assign(document.createElement("a"), { download: name, href: typeof data === "string" && data.startsWith("data:") ? data : URL.createObjectURL(new Blob([data], { type })) });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+let sceneSvg = "", patternSvg = "", pixelSvg = "", dotted = null;
+function drawAssets() {
+  sceneSvg = scene(state.scene, { seed: state.seed });
+  $(".scene").innerHTML = sceneSvg;
+  patternSvg = pattern(state.pattern);
+  $(".pattern").style.mask = urlOf(patternSvg);
+}
+function drawPicture() {
+  source ??= textMark("&", { font: "Georgia, serif" });
+  pixelSvg = pixelsSvg(pixelate(source, 16), { ink: source instanceof HTMLCanvasElement });
+  $(".pixels").innerHTML = pixelSvg;
+  dotted = dither(source, { width: 480, cell: 3 });
+  $(".dither").style.maskImage = `url(${dotted.toDataURL()})`;
+}
+for (const [name, list] of [["scene", scenes], ["pattern", patterns]]) for (const value of list) {
+  const button = Object.assign(document.createElement("button"), { type: "button", textContent: value });
+  button.setAttribute("aria-pressed", state[name] === value);
+  button.onclick = () => {
+    state[name] = value;
+    $$(`[data-pick="${name}"] button`).forEach(other => other.setAttribute("aria-pressed", other === button));
+    drawAssets();
+  };
+  $(`[data-pick="${name}"]`).append(button);
+}
+$('[name="source"]').onchange = async ({ target }) => {
+  const [file] = target.files;
+  if (!file) return;
+  target.nextElementSibling.textContent = file.name;
+  source = new Image();
+  source.src = await readFile(file, "readAsDataURL");
+  await source.decode();
+  drawPicture();
+};
+const actions = {
+  shuffle: () => { state.seed = Math.floor(Math.random() * 9999); drawAssets(); tell(`Seed ${state.seed}`); },
+  saveScene: () => save(`${state.scene}-${state.seed}.svg`, sceneSvg, "image/svg+xml"),
+  savePattern: () => save(`${state.pattern}.svg`, patternSvg, "image/svg+xml"),
+  savePixels: () => save("pixels.svg", pixelSvg, "image/svg+xml"),
+  saveDither: () => save("dots.png", dotted.toDataURL()),
+};
+$$("[data-do]").forEach(button => { button.onclick = actions[button.dataset.do]; });
+for (const kind of sounds) {
+  const button = Object.assign(document.createElement("button"), { type: "button", textContent: kind, title: "Click to hear it, Shift and click to save it" });
+  button.onclick = event => {
+    const bytes = sound(kind);
+    if (event.shiftKey) return save(`${kind}.wav`, bytes, "audio/wav");
+    const link = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    const audio = new Audio(link);
+    audio.onended = () => URL.revokeObjectURL(link);
+    audio.play();
+  };
+  $(".sounds").append(button);
+}
+const hint = Object.assign(document.createElement("span"), { textContent: "Shift and click saves one." });
+$(".sounds").append(hint);
+drawAssets();
+drawPicture();
+
+// Copying
+let told;
+function tell(message) {
+  $(".told").textContent = message;
+  $(".told").dataset.on = "";
+  clearTimeout(told);
+  told = setTimeout(() => delete $(".told").dataset.on, 1600);
+}
+$$("[data-copy]").forEach(button => {
+  button.onclick = async () => {
+    let text = makeStyle(state);
+    if (button.dataset.copy === "loader") {
+      const options = loaderOptions();
+      if (options.image) options.image = "/your-picture.png";
+      if (options.images) options.images = ["/one.png", "/two.png", "/three.png"];
+      if (options.svg) options.svg = "/your-logo.svg";
+      text = `import { runLoader } from "./motion/loader.js";\n\nrunLoader(${JSON.stringify(options, null, 2).replace(/"(\w+)":/g, "$1:")});\n`;
+    }
+    try { await navigator.clipboard.writeText(text); tell("Copied"); } catch { tell("The browser blocked copying"); }
+  };
+});
+
+}</script>
+</body>
+</html>

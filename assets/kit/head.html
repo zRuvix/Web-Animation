@@ -1,0 +1,9 @@
+<!-- In <head>, before the stylesheets. Hides what will enter and covers the page until the loader takes over.
+     If the scripts never arrive it uncovers everything after 6 seconds. Without a loader, remove the line marked "loader". -->
+<script>
+(root => {
+  root.classList.add("wa-js");
+  try { if ((!sessionStorage.getItem("wa-seen") || sessionStorage.getItem("wa-turn")) && !matchMedia("(prefers-reduced-motion: reduce)").matches) root.classList.add("wa-loading"); } catch {} // loader
+  setTimeout(() => root.dataset.waReady === undefined && root.classList.remove("wa-js", "wa-loading"), 6000);
+})(document.documentElement);
+</script>

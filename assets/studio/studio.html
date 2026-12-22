@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- Built by scripts/bundle.mjs --studio. Edit the files in assets/studio and assets/kit instead. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Animation studio</title>
+<style id="style"></style>
+<style>/*MOTION*/</style>
+<style>/*STUDIO*/</style>
+</head>
+<body>
+<aside class="rail" aria-label="Style">
+  <h1>Web Animation</h1>
+  <fieldset class="moods"><legend>Character</legend></fieldset>
+  <p class="says"></p>
+  <div class="colors">
+    <label>Paper <input type="color" name="bg"></label>
+    <label>Ink <input type="color" name="ink"></label>
+    <button type="button" class="swap" aria-label="Swap paper and ink">Swap</button>
+  </div>
+  <label class="slide">Bounce <output></output><input type="range" name="bounce" min="0" max="1.2" step=".05"></label>
+  <label class="slide">Slowness <output></output><input type="range" name="speed" min=".5" max="2" step=".05"></label>
+  <label class="slide">Tilt <output></output><input type="range" name="tilt" min="0" max="2" step=".1"></label>
+  <label class="slide">Roundness <output></output><input type="range" name="corner" min="0" max=".5" step=".05"></label>
+  <figure class="curves">
+    <svg viewBox="0 0 200 92" aria-hidden="true"><path class="mark" d="M0 26H92M108 26H200"/><path class="spring"/><path class="glide"/></svg>
+    <figcaption><span>arriving</span><span>crossing</span></figcaption>
+  </figure>
+  <button type="button" class="copy" data-copy="style">Copy style.css</button>
+</aside>
+<main>
+  <section id="loaders">
+    <h2>Loader</h2>
+    <div class="loaderForm">
+      <fieldset class="choice" data-name="indicator"><legend>While it loads</legend></fieldset>
+      <fieldset class="choice" data-name="exit"><legend>How it opens</legend></fieldset>
+      <div class="loaderRow">
+        <label>Name <input type="text" name="text" value="Orbit" maxlength="12" autocomplete="off"></label>
+        <label>Changing words <input type="text" name="words" value="Hello, Bonjour, नमस्ते, Ciao, こんにちは" autocomplete="off"></label>
+        <label class="file">Picture or logo <input type="file" name="picture" accept="image/*"><span>Choose a file</span></label>
+      </div>
+      <div class="loaderRow">
+        <button type="button" class="play wa-press">Play loader</button>
+        <button type="button" class="copy" data-copy="loader">Copy code</button>
+      </div>
+    </div>
+  </section>
+  <section id="transitions">
+    <h2>Transitions</h2>
+    <p>Press things. Everything lands in its real place.</p>
+    <div class="demos">
+      <article class="demo" id="shop">
+        <header><h3>Into the bag</h3><code>flyTo()</code></header>
+        <div class="shop"><figure class="product" aria-label="A mug"></figure><div><b>Enamel mug</b><span>$18</span><button type="button" class="add wa-press">Add to bag</button></div><button type="button" class="bag" aria-label="Bag">Bag <span class="bagCount">0</span></button></div>
+        <div class="picks" data-pick="how"></div>
+      </article>
+      <article class="demo" id="gallery">
+        <header><h3>Card to page</h3><code>openCard()</code></header>
+        <div class="shots"></div>
+        <div class="picks" data-pick="open"></div>
+      </article>
+      <article class="demo" id="lists">
+        <header><h3>Between lists</h3><code>rearrange()</code></header>
+        <div class="lists"><div><b>To do</b><ul class="todo"><li><button type="button">Book the van</button></li><li><button type="button">Print labels</button></li><li><button type="button">Call Mina</button></li></ul></div><div><b>Done</b><ul class="done"><li><button type="button">Order boxes</button></li></ul></div></div>
+      </article>
+      <article class="demo" id="sort">
+        <header><h3>Sort and filter</h3><code>rearrange()</code></header>
+        <ul class="tiles"></ul>
+        <div class="makerRow"><button type="button" data-sort="shuffle">Shuffle</button><button type="button" data-sort="order">In order</button><button type="button" data-sort="odd">Odd only</button></div>
+      </article>
+      <article class="demo" id="prices">
+        <header><h3>The other side</h3><code>flipTo()</code></header>
+        <div class="plans"><div><span>Solo</span><b>$9</b><small>a month</small></div><div><span>Team</span><b>$29</b><small>a month</small></div><div><span>Studio</span><b>$79</b><small>a month</small></div></div>
+        <div class="makerRow"><button type="button" class="yearly" aria-pressed="false">Pay yearly</button></div>
+      </article>
+      <article class="demo" id="menus">
+        <header><h3>In and out</h3><code>comeIn() goOut()</code></header>
+        <div class="menus"><div class="menuBox"><button type="button" class="menuButton" aria-expanded="false">Menu</button><div class="menu" hidden><span>Work</span><span>About</span><span>Contact</span></div></div><button type="button" class="noteButton">Send</button><p class="note" hidden>Message sent</p></div>
+        <div class="picks" data-pick="kind"></div>
+      </article>
+      <article class="demo" id="page">
+        <header><h3>Page change</h3><code>turnPage()</code></header>
+        <p>Closes and opens with the opening picked above.</p>
+        <div class="makerRow"><button type="button" class="turn wa-press">Turn the page</button></div>
+      </article>
+    </div>
+    <dialog class="sheet" aria-label="Picture"><div class="sheetArt"></div><h3></h3><p>This is the same card, turned over. Close it and it goes back to its place.</p><button type="button" class="closeSheet">Close</button></dialog>
+  </section>
+  <section id="entrances">
+    <h2>Entrances</h2>
+    <p>Click one to play it again.</p>
+    <div class="grid"></div>
+  </section>
+  <section id="touches">
+    <h2>Small touches</h2>
+    <div class="touches">
+      <div><button type="button" class="tile wa-coin" aria-label="Coin sample"><i class="face"></i></button><code>wa-coin</code></div>
+      <div><button type="button" class="pill wa-press">Press me</button><code>wa-press</code></div>
+      <div><a href="#touches" class="word wa-swap"><span data-text="Projects">Projects</span></a><code>wa-swap</code></div>
+      <div><a href="#touches" class="word wa-under">Read more</a><code>wa-under</code></div>
+      <div><button type="button" class="pill number wa-press"><span class="total">1,204</span></button><code>rollNumber()</code></div>
+      <div><button type="button" class="pill night wa-press">Swap theme</button><code>openFrom()</code></div>
+    </div>
+  </section>
+  <section id="assets">
+    <h2>Assets</h2>
+    <div class="maker">
+      <figure class="scene"></figure>
+      <div class="makerRow"><span class="picks" data-pick="scene"></span><button type="button" data-do="shuffle">New one</button><button type="button" data-do="saveScene">Save SVG</button></div>
+    </div>
+    <div class="pair">
+      <div class="maker">
+        <figure class="pictures"><span class="pixels"></span><span class="dither"></span></figure>
+        <div class="makerRow"><label class="file">Your picture <input type="file" name="source" accept="image/*"><span>Choose a file</span></label><button type="button" data-do="savePixels">Save pixels</button><button type="button" data-do="saveDither">Save dots</button></div>
+      </div>
+      <div class="maker">
+        <figure class="pattern"></figure>
+        <div class="makerRow"><span class="picks" data-pick="pattern"></span><button type="button" data-do="savePattern">Save SVG</button></div>
+      </div>
+    </div>
+    <div class="maker"><div class="makerRow sounds"><span>Sounds</span></div></div>
+  </section>
+</main>
+<div class="told" role="status"></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
