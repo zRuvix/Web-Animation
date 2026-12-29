@@ -34,6 +34,7 @@ result and says how to fix what is wrong.
 - Cards that React puts in a new order no longer replay their entrance.
 - Things thrown into a bag at the top of the page stay on the screen.
 - Things that enter from the side no longer make the page wider for a moment.
+- The scripts no longer crash when a `package.json` further up says `"type": "commonjs"`.
 - The checker's browser signed itself in and loaded extensions, which could freeze a test. It starts clean now.
 
 ### Removed
