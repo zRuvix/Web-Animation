@@ -6,7 +6,7 @@ h1, h2, h3, p, ul, figure, fieldset { margin: 0; padding: 0; border: 0; }
 h1 { font-size: 21px; line-height: 1.1; }
 h2 { font-size: 30px; line-height: 1.1; margin-bottom: 18px; }
 legend { padding: 0; margin-bottom: 8px; }
-legend, label, .says, figcaption, code, #entrances > p, #transitions > p { color: color-mix(in srgb, var(--wa-ink) 72%, var(--wa-bg)); font-size: 14px; }
+legend, label, .says, figcaption, code, #entrances > p, #transitions > p, #heroes > p { color: color-mix(in srgb, var(--wa-ink) 72%, var(--wa-bg)); font-size: 14px; }
 code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
 button, input { font: inherit; color: inherit; }
 button, input[type="text"], .file span { min-height: 38px; padding: 0 14px; border: 1px solid var(--wa-soft); border-radius: calc(var(--wa-corner) * 32px); background: transparent; }
@@ -44,6 +44,9 @@ main { padding: 30px clamp(20px, 5vw, 72px) 90px; display: grid; gap: 74px; max-
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .file span { display: inline-flex; align-items: center; max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--wa-ink); font-size: 15px; }
 
+#heroes > p { margin-bottom: 14px; }
+.heroBox { margin: 14px 0; border: 1px solid var(--wa-line); border-radius: calc(var(--wa-corner) * 44px); overflow: clip; }
+.heroBox .wa-hero { height: min(76vh, 600px); }
 .demos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr)); gap: 14px; margin-top: 16px; }
 .demo { display: grid; grid-template-rows: auto 1fr auto; gap: 16px; align-items: center; min-height: 290px; padding: 18px; border: 1px solid var(--wa-line); border-radius: calc(var(--wa-corner) * 44px); }
 .demo header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }

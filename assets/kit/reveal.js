@@ -4,6 +4,40 @@ import { splitText } from "./text.js";
 
 const perLetter = { letters: "letters", flap: "letters", words: "words" };
 
+let marks = [];
+/**
+ * How things enter, by selector, so the page itself needs no attributes:
+ *   { "h1": "letters", ".cards": "each tumble" }     "each" gives it to every child
+ * Something inside another marked thing comes along with it. Skipped: the hero, and anything in `.wa-skip`.
+ * @param {Record<string, string>} chosen
+ */
+export function useMarks(chosen) {
+  marks = Object.entries(chosen);
+  return () => { marks = []; };
+}
+function mark(root) {
+  const found = new Map(), parents = new Map();
+  const all = selector => {
+    try { return [...root.matches(selector) ? [root] : [], ...root.querySelectorAll(selector)]; } catch { console.error(`web-animation: "${selector}" in marks isn't a selector.`); return []; }
+  };
+  for (const [selector, value] of marks) {
+    const [, each, kind] = /^(each )?\s*(\S+)/.exec(value) ?? [];
+    for (const element of all(selector)) {
+      if (element.closest(".wa-hero, .wa-skip")) continue;
+      if (each) {
+        parents.set(element, kind);
+        for (const child of element.children) found.has(child) || found.set(child, null);
+      } else if (!found.has(element)) found.set(element, kind);
+    }
+  }
+  const free = element => {
+    for (let node = element.parentElement; node; node = node.parentElement) if (found.has(node) || node.dataset.wa !== undefined) return false;
+    return true;
+  };
+  parents.forEach((kind, element) => { if (free(element) && !found.has(element)) element.dataset.waEach ??= kind; });
+  found.forEach((kind, element) => { if (kind && element.dataset.wa === undefined && free(element)) element.dataset.wa = kind; });
+}
+
 /** Call when the visitor changes page inside the site. From then on new content is simply there: entrances on every page read as a reload. */
 export const afterNavigation = () => { document.documentElement.dataset.waNavigated = ""; };
 
@@ -47,7 +81,13 @@ export function startReveal(root = document.body, { delayAt, until = 0, instant 
   }, { rootMargin: "0px 0px -6% 0px" });
 
   function prepare(element) {
-    const kind = element.dataset.wa;
+    let kind = element.dataset.wa;
+    if (perLetter[kind]) {
+      // Letters cut apart lose a picture or gradient behind the text, and a long text takes too long.
+      if (getComputedStyle(element).webkitBackgroundClip.includes("text")) kind = element.dataset.wa = "rise";
+      else if (kind !== "words" && element.textContent.trim().length > 90) kind = element.dataset.wa = "words";
+    }
+    if (kind === "open" && !element.style.getPropertyValue("--wa-round")) element.style.setProperty("--wa-round", getComputedStyle(element).borderTopLeftRadius);
     if (perLetter[kind]) splitText(element, perLetter[kind]);
     if (kind === "roll") rollNumber(element);
     if (kind === "wave") {
@@ -78,6 +118,7 @@ export function startReveal(root = document.body, { delayAt, until = 0, instant 
   }
 
   function watch(node) {
+    if (marks.length) mark(node);
     if (node.parentElement?.matches("[data-wa-each]")) spread(node.parentElement);
     if (node.matches?.("[data-wa-each]")) spread(node);
     node.querySelectorAll("[data-wa-each]").forEach(spread);
@@ -89,7 +130,10 @@ export function startReveal(root = document.body, { delayAt, until = 0, instant 
   // Content that arrives later (fetched lists, live widgets) enters too.
   const mutations = new MutationObserver(records => {
     for (const { addedNodes } of records) for (const node of addedNodes) {
-      if (node instanceof Element && node.isConnected && !node.closest(".wa-letter, .wa-wheel, .wa-roll")) watch(node);
+      if (!(node instanceof Element) || !node.isConnected || node.closest(".wa-letter, .wa-wheel, .wa-roll")) continue;
+      // What had entered and was only moved (a list React puts in a new order) doesn't enter again.
+      for (const element of [node, ...node.querySelectorAll("[data-wa-on]")]) if (element.dataset.waOn !== undefined) element.dataset.waInstant = "";
+      watch(node);
     }
   });
   mutations.observe(root, { childList: true, subtree: true });

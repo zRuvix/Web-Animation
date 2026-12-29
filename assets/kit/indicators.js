@@ -404,19 +404,22 @@ export const indicators = {
     box.style.setProperty("--count", Math.max(3, [...text].length));
     const empty = element("wa-fill-empty", box), full = element("wa-fill-full", box);
     empty.textContent = full.textContent = text;
-    let progress = 0, level = 0, drainAt = Infinity;
+    let progress = 0, level = 0, drainAt = Infinity, before = 0;
+    const behind = 130; // ms the ink needs to follow
     return {
       set(value) { progress = value; },
       frame(now) {
-        level += (progress - level) * .12;
+        level += (progress - level) * (1 - Math.exp(-Math.min(50, now - before) / behind));
+        before = now;
         const drained = drainAt === Infinity ? 0 : glide(span(now, drainAt, drainAt + 420 * speed), steep);
-        const surface = 108 - level * 122;
+        const surface = 94 - level * 86;
         const swell = 5 * (1 - level * .6);
         const top = Array.from({ length: 25 }, (_, i) => `${i / 24 * 100}% ${(surface + Math.sin(i / 24 * 9 + now / 210) * swell + Math.sin(i / 24 * 5 - now / 330) * swell * .6 + drained * 130).toFixed(2)}%`);
         full.style.clipPath = `polygon(${top.join(",")}, 100% 115%, 0 115%)`;
         empty.style.opacity = 1 - drained;
       },
-      async finish() { progress = 1; await wait(760 * speed); },
+      // Until the ink is at the top, and a moment to read the name.
+      async finish() { progress = 1; await wait(Math.max(0, behind * Math.log((1 - level) / .02)) + 240 * speed); },
       leave(delay) { drainAt = performance.now() + Math.max(0, delay - 380 * speed); },
     };
   },

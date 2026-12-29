@@ -42,7 +42,7 @@ export function contrast(a, b) {
 
 /**
  * options: mood, plus any of bg, ink, line, soft, font, weight, corner, bounce, speed, steep, travel, tilt, step,
- * and dark: { selector, bg, ink } for a second theme when the site has no colour variables to follow.
+ * and dark: { selector or media, bg, ink } for a second theme when the site has no colour variables to follow.
  */
 export function makeStyle(options = {}) {
   const mood = moods[options.mood] ? options.mood : "springy";
@@ -77,6 +77,7 @@ ${colors(v)}${v.font ? `  --wa-font: ${v.font};\n` : ""}  --wa-weight: ${v.weigh
   }
 }
 `;
-  if (v.dark) css += `${v.dark.selector ?? '[data-theme="dark"]'} {\n${colors(v.dark)}}\n`;
+  if (v.dark?.media) css += `@media ${v.dark.media} {\n:root {\n${colors(v.dark)}}\n}\n`;
+  else if (v.dark) css += `${v.dark.selector ?? '[data-theme="dark"]'} {\n${colors(v.dark)}}\n`;
   return css;
 }

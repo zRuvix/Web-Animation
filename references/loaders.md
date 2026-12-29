@@ -1,6 +1,14 @@
 # Loaders
 
 A loader is two choices: what shows the loading, and how the screen opens. Any pair works.
+Setup picks one that suits the site and has the material for it. To choose yourself:
+
+```
+node "SKILL/scripts/setup.mjs" <site> --only loader --indicator fill --exit lift --write
+```
+
+or change the line in `motion/site.js`: `loader: { indicator: "fill", exit: "lift", text: "Rye" }`.
+`studio.html` plays all of them.
 
 ## While it loads: `indicator`
 
@@ -36,7 +44,7 @@ Pairs that suit each other: `pixels` + `tiles`, `counter` + `blinds`, `board` + 
 `draw` + `iris`, `pile` + `fall`, `fill` + `lift`, `block` + `doors`, `dominoes` + `steps`,
 `mosaic` + `dissolve`, `drum` + `peel`.
 
-The openings also work between pages: see `turnPage` in `transitions.md`.
+The openings also work between pages: `pages: { exit: "blinds" }` in `site.js`.
 
 ## Options
 
@@ -47,10 +55,10 @@ The openings also work between pages: see `turnPage` in `transitions.md`.
 | `maxMs` | 8000 | opens anyway after this, even on a bad connection |
 | `assets` | none | extra files to wait for. Fonts and visible images are counted already |
 | `once` | `"session"` | once per visit. `"always"` on every full load |
-| `content` | `<body>` | what is underneath. In React, the element that wraps the page |
-| `onDone` | none | called when the page is open |
 
-It returns `{ done, stop }`: a promise, and a clean-up for frameworks.
+The page hears `wa:done` on `document` when it is open. From code, `WebMotion.runLoader(options)` takes
+the same options plus `content` (what is underneath, `<body>` if left out) and `onDone`, and returns
+`{ done, stop }`.
 
 Already handled: a click, Enter or Escape skips ahead; visitors who asked for less motion
 never see it; the page underneath can't be tabbed into; a missing file or a blocked script
@@ -64,7 +72,8 @@ for `pixels`), then the opening (about 1s). All of it scales with `--wa-speed`.
 ## Write your own
 
 The best loader is one only this site could have. A bakery's bread rises; a record shop's
-sleeve slides out. Add it to `indicators.js`:
+sleeve slides out. Add it to this folder's `assets/kit/indicators.js`, then run
+`setup.mjs <site> --write`, which brings the new kit to the site and keeps its `site.js`:
 
 ```js
 rise(stage, { style: { ink, spring, glide, steep, speed }, text }) {
@@ -81,7 +90,7 @@ rise(stage, { style: { ink, spring, glide, steep, speed }, text }) {
 `leave(delay)` matters most: `delay` is when the opening reaches the middle of the screen,
 so the mark must be gone by about then or it will float over the page.
 
-A new opening goes in `exits.js` as `{ ms, delayAt(x, y), draw(ctx, t) }`. `delayAt` says
+A new opening goes in `assets/kit/exits.js` as `{ ms, delayAt(x, y), draw(ctx, t) }`. `delayAt` says
 when each point is uncovered, and the entrances follow it by themselves.
 
 Colours from `style` are `[r, g, b]`: use `mix(bg, ink, .3)` for the shades between.

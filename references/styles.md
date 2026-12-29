@@ -1,7 +1,14 @@
 # Style maker
 
-One file, `style.css`, holds everything the kit reads. Change it and the loader, the
-entrances and the small touches all change together.
+One file, `motion/style.css`, holds everything the kit reads. Change it and the loader, the
+entrances and the small touches all change together. Setup makes it from the site's own colours,
+corners and heading font. To change the character later, edit the values, or make it again:
+
+```
+node "SKILL/scripts/style.mjs" make --mood heavy --bg "var(--bg)" --ink "var(--text)" --corner .1 --out <site>/motion/style.css
+```
+
+`style.mjs moods` lists the characters; `style.mjs scan <site folder>` shows the colours and fonts a site uses.
 
 ## Characters
 
@@ -44,4 +51,4 @@ element other than `<html>`, define the `--wa-*` colours on that same selector t
 Use them for the site's own transitions as well, so old and new motion speak the same
 language: `transition: transform 300ms var(--wa-spring)`.
 
-Scripts read the same numbers with `readStyle()` from `curves.js`.
+Scripts read the same numbers with `WebMotion.readStyle()`.

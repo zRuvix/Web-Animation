@@ -80,7 +80,7 @@ $(".play").onclick = () => {
 };
 
 // Transitions
-function picks(name, list, first = list[0]) {
+function picks(name, list, first = list[0], changed) {
   state[name] = first;
   for (const value of list) {
     const button = Object.assign(document.createElement("button"), { type: "button", textContent: value });
@@ -88,10 +88,29 @@ function picks(name, list, first = list[0]) {
     button.onclick = () => {
       state[name] = value;
       $$(`[data-pick="${name}"] button`).forEach(other => other.setAttribute("aria-pressed", other === button));
+      changed?.();
     };
     $(`[data-pick="${name}"]`).append(button);
   }
 }
+
+// Heroes, with pictures drawn here in the colours chosen on the left
+let stopHero = () => {};
+function playHero() {
+  stopHero();
+  const cards = Array.from({ length: 12 }, (_, i) => {
+    const art = scene(scenes[i % scenes.length], { seed: 11 + i * 7, columns: 84, rows: 60 }), size = art.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+    const paper = `<rect width="100%" height="100%" fill="${i % 3 === 1 ? state.ink : state.bg}"/>${i % 3 === 1 ? "" : `<rect width="100%" height="100%" fill="${state.ink}" opacity=".12"/>`}`;
+    const svg = art.replace(/<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size[1]} ${size[2]}" width="840" height="600" color="${i % 3 === 1 ? state.bg : state.ink}">${paper}`);
+    return `<li><a href="#heroes"><img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="Drawn picture ${i + 1}"></a></li>`;
+  });
+  $(".heroBox").innerHTML = `<div class="wa-hero"><div class="wa-hero-words"><h2>Pictures that move together</h2><p>Your headline stays readable.</p></div><ul class="wa-pictures">${cards.join("")}</ul></div>`;
+  stopHero = hero($(".heroBox .wa-hero"), { shape: state.shape });
+}
+$(".heroBox").onclick = event => { if (event.target.closest("a")) event.preventDefault(); };
+picks("shape", ["spiral", ...Object.keys(shapes)], "spiral", playHero);
+$(".again").onclick = playHero;
+playHero();
 picks("how", ["flip", "spin", "toss", "slide"]);
 picks("open", ["flip", "spin", "grow"]);
 picks("kind", ["drop", "stamp", "swing", "rise", "tumble"]);
@@ -256,8 +275,9 @@ $$("[data-copy]").forEach(button => {
       if (options.image) options.image = "/your-picture.png";
       if (options.images) options.images = ["/one.png", "/two.png", "/three.png"];
       if (options.svg) options.svg = "/your-logo.svg";
-      text = `import { runLoader } from "./motion/loader.js";\n\nrunLoader(${JSON.stringify(options, null, 2).replace(/"(\w+)":/g, "$1:")});\n`;
+      text = `  // in motion/site.js\n  loader: ${JSON.stringify(options).replace(/"(\w+)":/g, " $1: ").replace(/}$/, " }")},\n`;
     }
+    if (button.dataset.copy === "hero") text = `  // in motion/site.js, in place of the loader\n  hero: { at: ".wa-hero", shape: "${state.shape}" },\n\n<!-- in the page, in place of its first section -->\n<section class="wa-hero">\n  <div class="wa-hero-words"><h1>Your headline</h1><p>One line under it.</p></div>\n  <ul class="wa-pictures">\n    <li><a href="/work/one"><img src="/one.webp" alt="What it shows"></a></li>\n    <!-- 6 to 14 of them -->\n  </ul>\n</section>\n`;
     try { await navigator.clipboard.writeText(text); tell("Copied"); } catch { tell("The browser blocked copying"); }
   };
 });

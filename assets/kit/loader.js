@@ -18,13 +18,25 @@ export function trackLoading(content, assets = []) {
   };
   document.fonts && jobs.set("fonts", document.fonts.ready);
   for (const src of assets) jobs.set(src, /\.(png|jpe?g|webp|avif|gif|svg)([?#]|$)/i.test(src) || src.startsWith("data:image") ? image(src) : fetch(src).then(response => response.blob()));
-  content.querySelectorAll("img").forEach(picture => {
+  const state = { loaded: 0, total: 0, get fraction() { return this.total ? this.loaded / this.total : 1; } };
+  const counted = new Set();
+  const wait = () => jobs.forEach((job, key) => {
+    if (counted.has(key)) return;
+    counted.add(key);
+    state.total++;
+    Promise.resolve(job).catch(() => {}).then(() => { state.loaded++; });
+  });
+  const look = () => content.querySelectorAll("img").forEach(picture => {
     // A lazy image below the screen won't load until it is near, so don't wait for it.
     const src = picture.currentSrc || picture.src;
     if (src && !jobs.has(src) && (picture.loading !== "lazy" || picture.getBoundingClientRect().top < innerHeight)) jobs.set(src, picture.decode());
   });
-  const state = { loaded: 0, total: jobs.size, get fraction() { return this.total ? this.loaded / this.total : 1; } };
-  jobs.forEach(job => Promise.resolve(job).catch(() => {}).then(() => { state.loaded++; }));
+  look();
+  wait();
+  // Pages built by a script bring their pictures a moment later.
+  const watcher = new MutationObserver(() => { look(); wait(); });
+  watcher.observe(content, { childList: true, subtree: true });
+  state.stop = () => watcher.disconnect();
   return state;
 }
 
@@ -118,6 +130,7 @@ export function runLoader({
 
   function cleanUp() {
     cancelAnimationFrame(frame);
+    loading.stop();
     removeEventListener("pointerdown", hurry);
     removeEventListener("keydown", hurry);
     mark.stop?.();
@@ -162,6 +175,7 @@ export function runLoader({
             if (indicator !== "pixels") return;
             say(words.length); // The picture lands where the word was.
           }, 260 * style.speed);
+          loading.stop();
           mark.finish().then(open);
         }
       }
