@@ -1,7 +1,7 @@
 # Asset maker
 
 Original artwork from the command line. Drawings use `currentColor`, so placed inline they
-take the site's ink and follow its theme.
+take the site's ink and follow its theme. The script is `SKILL/scripts/assets.mjs`.
 
 ```
 node assets.mjs scene hills --seed 4 --out banner.svg

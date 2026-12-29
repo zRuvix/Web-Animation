@@ -7,6 +7,9 @@
 .wa-word { display: inline-block; white-space: nowrap; }
 .wa-letter { display: inline-block; }
 
+/* What flies in from the side doesn't make the page wider for a moment. */
+.wa-js body { overflow-x: clip; }
+
 /* Digit wheels */
 .wa-roll { display: inline-flex; font-variant-numeric: tabular-nums; }
 .wa-wheel { display: inline-block; height: 1lh; overflow: clip; white-space: pre; }
@@ -69,8 +72,8 @@
 .wa-under::after { content: ""; position: absolute; inset: auto 0 -.12em; height: 1px; background: currentColor; scale: 0 1; transform-origin: 100% 50%; }
 .wa-under:is(:hover, :focus-visible)::after { scale: 1 1; transform-origin: 0 50%; }
 
-/* Arrived by in-app navigation: already there. */
-[data-wa-instant], [data-wa-instant] * { animation: none !important; }
+/* Already there: arrived by in-app navigation, or only moved to another place. */
+[data-wa-instant], [data-wa-instant] :is(.wa-letter, .wa-whole, .wa-strip), [data-wa-instant][data-wa="wave"] > * { animation: none !important; }
 
 @keyframes wa-fade { from { opacity: 0; } }
 @keyframes wa-rise { from { opacity: 0; transform: translateY(var(--wa-travel)); } }
@@ -163,3 +166,43 @@
 .wa-air > * { will-change: transform; }
 .wa-turn { position: fixed; inset: 0; z-index: 2147483000; color: var(--wa-ink); }
 .wa-turn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* A number whose wheels lie over the real text (counts in site.js) */
+.wa-counted { position: relative; -webkit-text-fill-color: transparent; }
+.wa-counted > .wa-roll { position: absolute; pointer-events: none; -webkit-text-fill-color: currentColor; }
+
+/* Hero with moving pictures (gallery.js, spiral.js). Without scripts it is a row to scroll through. */
+.wa-hero { position: relative; container-type: size; width: 100%; height: 100vh; height: 100svh; min-height: 320px; overflow: hidden; overflow: clip; background: var(--wa-bg); color: var(--wa-ink); touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.wa-probe { position: absolute; width: 0; height: 0; background-color: var(--wa-bg); color: var(--wa-ink); transition: background-color 1ms, color 1ms; }
+.wa-hero-words { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2.6cqh, 26px); padding: 0 24px; text-align: center; pointer-events: none; }
+.wa-hero-words > * { margin: 0; }
+.wa-hero-words :is(h1, h2) { max-width: min(100%, 11em); font-family: var(--wa-font, inherit); font-weight: var(--wa-weight, 700); font-size: clamp(2.4rem, min(9cqw, 13cqh), 8rem); line-height: 1; text-wrap: balance; perspective: 900px; }
+.wa-hero-words :is(a, button, input) { pointer-events: auto; }
+.wa-hero[data-wa-words="top"] .wa-hero-words { justify-content: start; padding-top: clamp(72px, 13cqh, 150px); }
+.wa-hero[data-wa-words="bottom"] .wa-hero-words { justify-content: end; padding-bottom: clamp(40px, 9cqh, 110px); }
+.wa-hero[data-wa-words] .wa-hero-words :is(h1, h2) { font-size: clamp(2.2rem, min(8cqw, 10cqh), 6rem); }
+.wa-hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; opacity: 0; transition: opacity 420ms ease-out; user-select: none; -webkit-user-select: none; }
+.wa-hero-canvas[data-wa-set] { opacity: 1; }
+.wa-hero[data-wa-held], .wa-hero[data-wa-held] * { cursor: grabbing !important; }
+
+.wa-pictures { position: absolute; inset: auto 0 0; display: flex; gap: 12px; margin: 0; padding: 24px; overflow-x: auto; list-style: none; }
+.wa-pictures img { display: block; width: auto; height: 22cqh; object-fit: cover; }
+.wa-js .wa-hero:not([data-wa-phase]) > * { visibility: hidden; }
+/* The spiral draws the pictures itself. The list stays for screen readers, search engines and the keyboard. */
+:is(.wa-hero[data-wa-shape="spiral"], .wa-hero[data-wa-drawn]) .wa-pictures { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.wa-pictures[data-wa-set] { inset: 0; display: block; padding: 0; overflow: visible; perspective: 1200px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.wa-pictures[data-wa-set] > * { position: absolute; left: calc(50% - var(--wa-wide) / 2); top: calc(50% - var(--wa-tall) / 2); width: var(--wa-wide); height: var(--wa-tall); margin: 0; padding: 0; will-change: transform; }
+.wa-pictures[data-wa-set] :is(a, picture) { display: block; width: 100%; height: 100%; }
+.wa-pictures[data-wa-set] img { width: 100%; height: 100%; max-width: none; border-radius: calc(var(--wa-corner) * min(var(--wa-wide) * .2, 40px)); }
+.wa-hero[data-wa-phase="loading"] .wa-hero-words { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  /* The words come around from the right, the way the pictures go. */
+  .wa-hero .wa-letter { transform-origin: 0 60%; transition: transform 1.25s cubic-bezier(.16, 1, .3, 1) calc(var(--i) * 85ms), opacity 500ms ease-out calc(var(--i) * 85ms); }
+  .wa-hero-words > :not(h1, h2) { transition: transform 1.1s cubic-bezier(.16, 1, .3, 1) calc(var(--wa-count, 0) * 85ms + 160ms), opacity 600ms ease-out calc(var(--wa-count, 0) * 85ms + 160ms); }
+  .wa-hero[data-wa-phase="loading"] .wa-letter { opacity: 0; transform: translate3d(.9em, 0, 0) rotateY(-72deg); transition: none; }
+  .wa-hero[data-wa-phase="loading"] .wa-hero-words > :not(h1, h2) { opacity: 0; transform: translateY(22px); transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-hero[data-wa-phase="loading"] .wa-hero-words { visibility: visible; }
+  .wa-hero-canvas { transition: none; }
+}

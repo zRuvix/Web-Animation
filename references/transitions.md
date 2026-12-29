@@ -1,84 +1,60 @@
 # Transitions
 
-What happens when someone presses something. All of it is in `moves.js`, and all of it works
-the same way: **you make the change to the page, the kit plays the way from before to after.**
-If the motion is off or cut short, the page is still right.
+What happens when someone presses something. **The site makes its change as it always did; the kit
+plays the way from before to after.** If the motion is off or cut short, the page is still right.
+
+Setup finds the usual ones. The rest is a line in `presses` in `motion/site.js`
+([site-file.md](site-file.md)); the site's own code isn't touched.
 
 ## Which one
 
-| The site has | Use | What it looks like |
+| The site has | Line in `presses` | What it looks like |
 |---|---|---|
-| a shop, favourites, "send to…" | `flyTo` | a copy lifts off, turns over in the air and drops into the bag |
-| cards that open: gallery, projects, recipes, team | `openCard` | the card is picked up, turned over and laid down large; closing puts it back |
-| sorting, filters, shuffle, search results | `rearrange` | everything lifts and flips into its new place |
-| moving between lists: to do → done, plans, playlists | `rearrange` with both lists | the item travels over; its neighbours close the gap |
-| two sides of one thing: monthly/yearly, question/answer, languages | `flipTo` | it turns over in place, the new content on its other side |
-| menus, messages, drawers | `comeIn`, `goOut` | any entrance, and the same one backwards |
-| pages or views | `turnPage`, `linkPages` | the screen closes, the page changes, it opens again |
-| a theme switch | `openFrom` | see `entrances.md` |
+| a shop, favourites, "send to…" | `".add": { fly: "img", to: ".bag" }` | a copy lifts off, turns over in the air and drops into the bag |
+| cards that open a dialog: gallery, projects, recipes, team | `".card": { open: "dialog" }` | the card is picked up, turned over and laid down large; closing puts it back |
+| sorting, filters, shuffle, search results | `".sort": { rearrange: ".grid" }` | everything lifts and flips into its new place |
+| moving between lists: to do → done, plans, playlists | `".row button": { rearrange: ".todo, .done" }` | the item travels over; its neighbours close the gap |
+| two sides of one thing: monthly/yearly, question/answer | `".billing button": { flip: ".plan" }` | it turns over in place, the new content on its other side |
+| a theme switch | `".theme": { theme: true }` | the new theme opens as a circle from the button |
+| links to other pages | `pages: { exit: "blinds" }`, a line of its own | the screen closes, the page changes, it opens again |
 
-Use one or two on a site, for the presses that matter. If everything flips, nothing stands out.
-Things pressed many times an hour (a dashboard filter, a table sort) want `slide`, or nothing.
-
-## Using them
-
-```js
-import { flyTo, openCard, rearrange, flipTo, comeIn, goOut, turnPage, linkPages } from "./motion/moves.js";
-
-// Shop. The count changes when it lands. how: flip | spin | toss | slide
-await flyTo(photo, bagButton, { how: "flip" });
-rollNumber(count, String(items.length));
-
-// Card to page. Use a <dialog>: it brings the keyboard, Escape and the dimmed page with it.
-const open = openCard(card, dialog, { how: "flip" });      // flip | spin | grow
-closeButton.onclick = open.close;                          // Escape and a press outside close it too
-
-// Order and place
-rearrange(grid, () => grid.append(...sorted));
-rearrange([todo, done], () => done.append(row));           // how: flip | spin | toss | slide
-rearrange(grid, () => cards.forEach(c => c.hidden = !matches(c)));
-
-// The other side. A list goes over in a wave.
-flipTo(document.querySelectorAll(".plan"), showYearly, { axis: "Y" });
-
-// Menus and messages: elements that start with the `hidden` attribute
-comeIn(menu, "drop");                                      // drop, stamp, swing, rise, tumble, …
-goOut(menu);
-```
-
-`change` may be async; the motion starts when it resolves. In `rearrange`, keep the same
-elements and move them. If the list is built again from nothing, the kit sees all old items
-leave and all new ones arrive.
+One or two on a site, for the presses that matter. If everything flips, nothing stands out. Things
+pressed many times an hour (a dashboard filter, a table sort) want `how: "slide"`, or nothing.
 
 ## Page changes
 
-Inside one page (a router), `exit` is any opening from `loaders.md` and `text` a word to show
-between, if any:
+A change of page with a cover takes about 1.7 seconds, or 2.2 with a word in between
+(`<a href="menu.html" data-wa-turn="The menu">`). That suits a portfolio, a restaurant or a small
+shop front. Where people browse many pages, leave `pages` out; setup does that too. Links to other sites, new tabs,
+downloads and places on the same page are never touched.
+
+## From code
+
+When the change isn't a press (something arrives, a timer, a router), call it yourself. Everything
+is on `window.WebMotion`:
 
 ```js
+const { flyTo, openCard, rearrange, flipTo, comeIn, goOut, turnPage, openFrom } = WebMotion;
+
+await flyTo(photo, bagButton, { how: "flip" });               // flip | spin | toss | slide
+const open = openCard(card, dialog, { how: "flip" });         // flip | spin | grow
+closeButton.onclick = open.close;                             // Escape and a press outside close it too
+rearrange(grid, () => grid.append(...sorted));
+rearrange([todo, done], () => done.append(row));
+flipTo(document.querySelectorAll(".plan"), showYearly, { axis: "Y" });
+comeIn(menu, "drop");                                         // elements that start with `hidden`: any entrance
+goOut(menu);                                                  // and the same one backwards
 turnPage(() => router.navigate("/work"), { exit: "blinds", text: "Work" });
+openFrom(button, switchTheme);
 ```
 
-The function has to resolve when the new page is on screen, or it opens onto the old one.
-
-A site of separate HTML files needs one line on every page, before `runLoader` or
-`startReveal`, and the snippet from `head.html`, which keeps the next page covered until then:
-
-```html
-<a href="menu.html" data-wa-turn="The menu">Menu</a>
-<script>WebMotion.linkPages({ exit: "blinds" }); WebMotion.runLoader({ … });</script>
-```
-
-`data-wa-turn` names the page while it changes; `data-wa-turn="off"` leaves a link alone. Links
-to other sites, new tabs, downloads and places on the same page are never touched.
-
-A page change with a cover takes about 1.7 seconds, or 2.2 with a word. That suits a portfolio
-or a small shop front. People who browse many pages will feel it: there, use `openCard` and
-leave plain links plain.
+The change may be async; the motion starts when it resolves. For `turnPage` it has to resolve when the
+new page is on screen, or it opens onto the old one.
 
 ## Already handled
 
 - Pressing again halfway: a card turns round and goes back, lists carry on from where they are.
+- Lists that are built again from nothing: items are recognised by key, id, link, picture or text.
 - Text is never seen backwards. Things change sides at the moment they are edge-on.
 - Visitors who asked for less motion get the change at once.
 - Keyboard focus goes into the dialog and back to the card.
@@ -88,14 +64,12 @@ leave plain links plain.
 
 - **A list inside `overflow: hidden`** cuts off what flies out of it. Put the clipping further out.
 - **A CSS `transition` on `transform`** on the same element (hover lifts) can fight. Put the hover on a child.
-- **Very different shapes** stretch in the middle of `openCard`. It is quick, but a wide card opening into a tall page looks best with `flip`.
-- **The card's own hover style** is caught in the copy, as it is what the person saw.
+- **Very different shapes** stretch in the middle of `open`. It is quick, but a wide card opening into a
+  tall page looks best with `flip`.
+- **Items that all look the same** to the kit (no id, link or picture, same text) can't be told apart when the
+  list is built again. Give them `data-id`.
 
 ## Film it
 
-```
-node "SKILL/scripts/check.mjs" <address> --out <folder> --click ".card" --size 420
-```
-
-`--click` brings the element into view, presses it and films what follows as `desktop-click.png`.
-Then press it fast several times by hand, or with a script, and make sure nothing is left over.
+`check.mjs` presses everything in `presses` by itself and makes one picture for each. To press something
+else: `--click ".card"`.

@@ -15,6 +15,9 @@
 .wa-word { display: inline-block; white-space: nowrap; }
 .wa-letter { display: inline-block; }
 
+/* What flies in from the side doesn't make the page wider for a moment. */
+.wa-js body { overflow-x: clip; }
+
 /* Digit wheels */
 .wa-roll { display: inline-flex; font-variant-numeric: tabular-nums; }
 .wa-wheel { display: inline-block; height: 1lh; overflow: clip; white-space: pre; }
@@ -77,8 +80,8 @@
 .wa-under::after { content: ""; position: absolute; inset: auto 0 -.12em; height: 1px; background: currentColor; scale: 0 1; transform-origin: 100% 50%; }
 .wa-under:is(:hover, :focus-visible)::after { scale: 1 1; transform-origin: 0 50%; }
 
-/* Arrived by in-app navigation: already there. */
-[data-wa-instant], [data-wa-instant] * { animation: none !important; }
+/* Already there: arrived by in-app navigation, or only moved to another place. */
+[data-wa-instant], [data-wa-instant] :is(.wa-letter, .wa-whole, .wa-strip), [data-wa-instant][data-wa="wave"] > * { animation: none !important; }
 
 @keyframes wa-fade { from { opacity: 0; } }
 @keyframes wa-rise { from { opacity: 0; transform: translateY(var(--wa-travel)); } }
@@ -171,6 +174,46 @@
 .wa-air > * { will-change: transform; }
 .wa-turn { position: fixed; inset: 0; z-index: 2147483000; color: var(--wa-ink); }
 .wa-turn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* A number whose wheels lie over the real text (counts in site.js) */
+.wa-counted { position: relative; -webkit-text-fill-color: transparent; }
+.wa-counted > .wa-roll { position: absolute; pointer-events: none; -webkit-text-fill-color: currentColor; }
+
+/* Hero with moving pictures (gallery.js, spiral.js). Without scripts it is a row to scroll through. */
+.wa-hero { position: relative; container-type: size; width: 100%; height: 100vh; height: 100svh; min-height: 320px; overflow: hidden; overflow: clip; background: var(--wa-bg); color: var(--wa-ink); touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.wa-probe { position: absolute; width: 0; height: 0; background-color: var(--wa-bg); color: var(--wa-ink); transition: background-color 1ms, color 1ms; }
+.wa-hero-words { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2.6cqh, 26px); padding: 0 24px; text-align: center; pointer-events: none; }
+.wa-hero-words > * { margin: 0; }
+.wa-hero-words :is(h1, h2) { max-width: min(100%, 11em); font-family: var(--wa-font, inherit); font-weight: var(--wa-weight, 700); font-size: clamp(2.4rem, min(9cqw, 13cqh), 8rem); line-height: 1; text-wrap: balance; perspective: 900px; }
+.wa-hero-words :is(a, button, input) { pointer-events: auto; }
+.wa-hero[data-wa-words="top"] .wa-hero-words { justify-content: start; padding-top: clamp(72px, 13cqh, 150px); }
+.wa-hero[data-wa-words="bottom"] .wa-hero-words { justify-content: end; padding-bottom: clamp(40px, 9cqh, 110px); }
+.wa-hero[data-wa-words] .wa-hero-words :is(h1, h2) { font-size: clamp(2.2rem, min(8cqw, 10cqh), 6rem); }
+.wa-hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; opacity: 0; transition: opacity 420ms ease-out; user-select: none; -webkit-user-select: none; }
+.wa-hero-canvas[data-wa-set] { opacity: 1; }
+.wa-hero[data-wa-held], .wa-hero[data-wa-held] * { cursor: grabbing !important; }
+
+.wa-pictures { position: absolute; inset: auto 0 0; display: flex; gap: 12px; margin: 0; padding: 24px; overflow-x: auto; list-style: none; }
+.wa-pictures img { display: block; width: auto; height: 22cqh; object-fit: cover; }
+.wa-js .wa-hero:not([data-wa-phase]) > * { visibility: hidden; }
+/* The spiral draws the pictures itself. The list stays for screen readers, search engines and the keyboard. */
+:is(.wa-hero[data-wa-shape="spiral"], .wa-hero[data-wa-drawn]) .wa-pictures { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.wa-pictures[data-wa-set] { inset: 0; display: block; padding: 0; overflow: visible; perspective: 1200px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.wa-pictures[data-wa-set] > * { position: absolute; left: calc(50% - var(--wa-wide) / 2); top: calc(50% - var(--wa-tall) / 2); width: var(--wa-wide); height: var(--wa-tall); margin: 0; padding: 0; will-change: transform; }
+.wa-pictures[data-wa-set] :is(a, picture) { display: block; width: 100%; height: 100%; }
+.wa-pictures[data-wa-set] img { width: 100%; height: 100%; max-width: none; border-radius: calc(var(--wa-corner) * min(var(--wa-wide) * .2, 40px)); }
+.wa-hero[data-wa-phase="loading"] .wa-hero-words { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  /* The words come around from the right, the way the pictures go. */
+  .wa-hero .wa-letter { transform-origin: 0 60%; transition: transform 1.25s cubic-bezier(.16, 1, .3, 1) calc(var(--i) * 85ms), opacity 500ms ease-out calc(var(--i) * 85ms); }
+  .wa-hero-words > :not(h1, h2) { transition: transform 1.1s cubic-bezier(.16, 1, .3, 1) calc(var(--wa-count, 0) * 85ms + 160ms), opacity 600ms ease-out calc(var(--wa-count, 0) * 85ms + 160ms); }
+  .wa-hero[data-wa-phase="loading"] .wa-letter { opacity: 0; transform: translate3d(.9em, 0, 0) rotateY(-72deg); transition: none; }
+  .wa-hero[data-wa-phase="loading"] .wa-hero-words > :not(h1, h2) { opacity: 0; transform: translateY(22px); transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-hero[data-wa-phase="loading"] .wa-hero-words { visibility: visible; }
+  .wa-hero-canvas { transition: none; }
+}
 </style>
 <style>:root { --wa-font: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Arial Narrow", sans-serif; }
 * { box-sizing: border-box; }
@@ -180,7 +223,7 @@ h1, h2, h3, p, ul, figure, fieldset { margin: 0; padding: 0; border: 0; }
 h1 { font-size: 21px; line-height: 1.1; }
 h2 { font-size: 30px; line-height: 1.1; margin-bottom: 18px; }
 legend { padding: 0; margin-bottom: 8px; }
-legend, label, .says, figcaption, code, #entrances > p, #transitions > p { color: color-mix(in srgb, var(--wa-ink) 72%, var(--wa-bg)); font-size: 14px; }
+legend, label, .says, figcaption, code, #entrances > p, #transitions > p, #heroes > p { color: color-mix(in srgb, var(--wa-ink) 72%, var(--wa-bg)); font-size: 14px; }
 code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
 button, input { font: inherit; color: inherit; }
 button, input[type="text"], .file span { min-height: 38px; padding: 0 14px; border: 1px solid var(--wa-soft); border-radius: calc(var(--wa-corner) * 32px); background: transparent; }
@@ -218,6 +261,9 @@ main { padding: 30px clamp(20px, 5vw, 72px) 90px; display: grid; gap: 74px; max-
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .file span { display: inline-flex; align-items: center; max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--wa-ink); font-size: 15px; }
 
+#heroes > p { margin-bottom: 14px; }
+.heroBox { margin: 14px 0; border: 1px solid var(--wa-line); border-radius: calc(var(--wa-corner) * 44px); overflow: clip; }
+.heroBox .wa-hero { height: min(76vh, 600px); }
 .demos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr)); gap: 14px; margin-top: 16px; }
 .demo { display: grid; grid-template-rows: auto 1fr auto; gap: 16px; align-items: center; min-height: 290px; padding: 18px; border: 1px solid var(--wa-line); border-radius: calc(var(--wa-corner) * 44px); }
 .demo header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -335,6 +381,13 @@ h3 { font-size: 19px; line-height: 1.2; }
       </div>
     </div>
   </section>
+  <section id="heroes">
+    <h2>Moving heroes</h2>
+    <p>The pictures load onto a pile, then open around the headline. Drag them.</p>
+    <div class="picks" data-pick="shape"></div>
+    <div class="heroBox"></div>
+    <div class="makerRow"><button type="button" class="again wa-press">Open it again</button><button type="button" class="copy" data-copy="hero">Copy code</button></div>
+  </section>
   <section id="transitions">
     <h2>Transitions</h2>
     <p>Press things. Everything lands in its real place.</p>
@@ -412,7 +465,8 @@ h3 { font-size: 19px; line-height: 1.2; }
   </section>
 </main>
 <div class="told" role="status"></div>
-<script>// The motion language in numbers. style.css holds the same curves for CSS.
+<script>const kit_curves = (() => {
+// The motion language in numbers. style.css holds the same curves for CSS.
 
 const clamp = value => Math.min(1, Math.max(0, value));
 
@@ -470,7 +524,10 @@ function readStyle() {
 }
 
 const prefersLess = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+return { clamp, span, glide, whenGlide, mix, readStyle, prefersLess };
+})();
 
+const kit_text = (() => {
 // Letters of these scripts join or stack, so cutting them apart breaks the word.
 const joined = /[\u0590-\u08ff\u0900-\u109f\u1780-\u17ff]/;
 
@@ -532,7 +589,10 @@ function splitText(element, by = "letters") {
     node.replaceWith(shown);
   }
 }
+return { letters, splitText };
+})();
 
+const kit_roll = (() => {
 /** Shows `text` ("12,480", "99%") on digit wheels. Call again with new text and the wheels turn to it. */
 function rollNumber(element, text = element.dataset.waText ?? element.textContent.trim()) {
   element.dataset.waText = text;
@@ -570,8 +630,49 @@ function rollNumber(element, text = element.dataset.waText ?? element.textConten
     after = wheel;
   }
 }
+return { rollNumber };
+})();
+
+const kit_reveal = (() => {
+const { prefersLess, readStyle } = kit_curves;
+const { rollNumber } = kit_roll;
+const { splitText } = kit_text;
 
 const perLetter = { letters: "letters", flap: "letters", words: "words" };
+
+let marks = [];
+/**
+ * How things enter, by selector, so the page itself needs no attributes:
+ *   { "h1": "letters", ".cards": "each tumble" }     "each" gives it to every child
+ * Something inside another marked thing comes along with it. Skipped: the hero, and anything in `.wa-skip`.
+ * @param {Record<string, string>} chosen
+ */
+function useMarks(chosen) {
+  marks = Object.entries(chosen);
+  return () => { marks = []; };
+}
+function mark(root) {
+  const found = new Map(), parents = new Map();
+  const all = selector => {
+    try { return [...root.matches(selector) ? [root] : [], ...root.querySelectorAll(selector)]; } catch { console.error(`web-animation: "${selector}" in marks isn't a selector.`); return []; }
+  };
+  for (const [selector, value] of marks) {
+    const [, each, kind] = /^(each )?\s*(\S+)/.exec(value) ?? [];
+    for (const element of all(selector)) {
+      if (element.closest(".wa-hero, .wa-skip")) continue;
+      if (each) {
+        parents.set(element, kind);
+        for (const child of element.children) found.has(child) || found.set(child, null);
+      } else if (!found.has(element)) found.set(element, kind);
+    }
+  }
+  const free = element => {
+    for (let node = element.parentElement; node; node = node.parentElement) if (found.has(node) || node.dataset.wa !== undefined) return false;
+    return true;
+  };
+  parents.forEach((kind, element) => { if (free(element) && !found.has(element)) element.dataset.waEach ??= kind; });
+  found.forEach((kind, element) => { if (kind && element.dataset.wa === undefined && free(element)) element.dataset.wa = kind; });
+}
 
 /** Call when the visitor changes page inside the site. From then on new content is simply there: entrances on every page read as a reload. */
 const afterNavigation = () => { document.documentElement.dataset.waNavigated = ""; };
@@ -616,7 +717,13 @@ function startReveal(root = document.body, { delayAt, until = 0, instant = false
   }, { rootMargin: "0px 0px -6% 0px" });
 
   function prepare(element) {
-    const kind = element.dataset.wa;
+    let kind = element.dataset.wa;
+    if (perLetter[kind]) {
+      // Letters cut apart lose a picture or gradient behind the text, and a long text takes too long.
+      if (getComputedStyle(element).webkitBackgroundClip.includes("text")) kind = element.dataset.wa = "rise";
+      else if (kind !== "words" && element.textContent.trim().length > 90) kind = element.dataset.wa = "words";
+    }
+    if (kind === "open" && !element.style.getPropertyValue("--wa-round")) element.style.setProperty("--wa-round", getComputedStyle(element).borderTopLeftRadius);
     if (perLetter[kind]) splitText(element, perLetter[kind]);
     if (kind === "roll") rollNumber(element);
     if (kind === "wave") {
@@ -647,6 +754,7 @@ function startReveal(root = document.body, { delayAt, until = 0, instant = false
   }
 
   function watch(node) {
+    if (marks.length) mark(node);
     if (node.parentElement?.matches("[data-wa-each]")) spread(node.parentElement);
     if (node.matches?.("[data-wa-each]")) spread(node);
     node.querySelectorAll("[data-wa-each]").forEach(spread);
@@ -658,7 +766,10 @@ function startReveal(root = document.body, { delayAt, until = 0, instant = false
   // Content that arrives later (fetched lists, live widgets) enters too.
   const mutations = new MutationObserver(records => {
     for (const { addedNodes } of records) for (const node of addedNodes) {
-      if (node instanceof Element && node.isConnected && !node.closest(".wa-letter, .wa-wheel, .wa-roll")) watch(node);
+      if (!(node instanceof Element) || !node.isConnected || node.closest(".wa-letter, .wa-wheel, .wa-roll")) continue;
+      // What had entered and was only moved (a list React puts in a new order) doesn't enter again.
+      for (const element of [node, ...node.querySelectorAll("[data-wa-on]")]) if (element.dataset.waOn !== undefined) element.dataset.waInstant = "";
+      watch(node);
     }
   });
   mutations.observe(root, { childList: true, subtree: true });
@@ -680,6 +791,11 @@ function replay(element) {
     target.dataset.waOn = "";
   });
 }
+return { useMarks, afterNavigation, startReveal, replay };
+})();
+
+const kit_view = (() => {
+const { prefersLess, readStyle } = kit_curves;
 
 /**
  * Makes a change (theme, layout, view) and opens the new look as a circle
@@ -714,6 +830,11 @@ function openFrom(origin, change) {
     if (!document.querySelector(".wa-origin")) delete root.dataset.waSwitch;
   });
 }
+return { openFrom };
+})();
+
+const kit_exits = (() => {
+const { glide, mix, span, whenGlide } = kit_curves;
 
 /*
  * How the loader's screen opens. Each takes the screen size and style and gives:
@@ -1049,6 +1170,11 @@ const exits = {
     };
   },
 };
+return { fitScreen, exits };
+})();
+
+const kit_indicators = (() => {
+const { glide, mix, span } = kit_curves;
 
 /*
  * What shows the loading. Each is built once and gives:
@@ -1454,19 +1580,22 @@ const indicators = {
     box.style.setProperty("--count", Math.max(3, [...text].length));
     const empty = element("wa-fill-empty", box), full = element("wa-fill-full", box);
     empty.textContent = full.textContent = text;
-    let progress = 0, level = 0, drainAt = Infinity;
+    let progress = 0, level = 0, drainAt = Infinity, before = 0;
+    const behind = 130; // ms the ink needs to follow
     return {
       set(value) { progress = value; },
       frame(now) {
-        level += (progress - level) * .12;
+        level += (progress - level) * (1 - Math.exp(-Math.min(50, now - before) / behind));
+        before = now;
         const drained = drainAt === Infinity ? 0 : glide(span(now, drainAt, drainAt + 420 * speed), steep);
-        const surface = 108 - level * 122;
+        const surface = 94 - level * 86;
         const swell = 5 * (1 - level * .6);
         const top = Array.from({ length: 25 }, (_, i) => `${i / 24 * 100}% ${(surface + Math.sin(i / 24 * 9 + now / 210) * swell + Math.sin(i / 24 * 5 - now / 330) * swell * .6 + drained * 130).toFixed(2)}%`);
         full.style.clipPath = `polygon(${top.join(",")}, 100% 115%, 0 115%)`;
         empty.style.opacity = 1 - drained;
       },
-      async finish() { progress = 1; await wait(760 * speed); },
+      // Until the ink is at the top, and a moment to read the name.
+      async finish() { progress = 1; await wait(Math.max(0, behind * Math.log((1 - level) / .02)) + 240 * speed); },
       leave(delay) { drainAt = performance.now() + Math.max(0, delay - 380 * speed); },
     };
   },
@@ -1623,6 +1752,15 @@ const indicators = {
     };
   },
 };
+return { indicators };
+})();
+
+const kit_loader = (() => {
+const { prefersLess, readStyle, span } = kit_curves;
+const { exits, fitScreen } = kit_exits;
+const { indicators } = kit_indicators;
+const { startReveal } = kit_reveal;
+const { letters } = kit_text;
 
 /**
  * Counts real loading: the page's fonts and images, plus any `assets`. Resolves whatever fails, so one bad file can't trap a visitor.
@@ -1638,13 +1776,25 @@ function trackLoading(content, assets = []) {
   };
   document.fonts && jobs.set("fonts", document.fonts.ready);
   for (const src of assets) jobs.set(src, /\.(png|jpe?g|webp|avif|gif|svg)([?#]|$)/i.test(src) || src.startsWith("data:image") ? image(src) : fetch(src).then(response => response.blob()));
-  content.querySelectorAll("img").forEach(picture => {
+  const state = { loaded: 0, total: 0, get fraction() { return this.total ? this.loaded / this.total : 1; } };
+  const counted = new Set();
+  const wait = () => jobs.forEach((job, key) => {
+    if (counted.has(key)) return;
+    counted.add(key);
+    state.total++;
+    Promise.resolve(job).catch(() => {}).then(() => { state.loaded++; });
+  });
+  const look = () => content.querySelectorAll("img").forEach(picture => {
     // A lazy image below the screen won't load until it is near, so don't wait for it.
     const src = picture.currentSrc || picture.src;
     if (src && !jobs.has(src) && (picture.loading !== "lazy" || picture.getBoundingClientRect().top < innerHeight)) jobs.set(src, picture.decode());
   });
-  const state = { loaded: 0, total: jobs.size, get fraction() { return this.total ? this.loaded / this.total : 1; } };
-  jobs.forEach(job => Promise.resolve(job).catch(() => {}).then(() => { state.loaded++; }));
+  look();
+  wait();
+  // Pages built by a script bring their pictures a moment later.
+  const watcher = new MutationObserver(() => { look(); wait(); });
+  watcher.observe(content, { childList: true, subtree: true });
+  state.stop = () => watcher.disconnect();
   return state;
 }
 
@@ -1738,6 +1888,7 @@ function runLoader({
 
   function cleanUp() {
     cancelAnimationFrame(frame);
+    loading.stop();
     removeEventListener("pointerdown", hurry);
     removeEventListener("keydown", hurry);
     mark.stop?.();
@@ -1782,6 +1933,7 @@ function runLoader({
             if (indicator !== "pixels") return;
             say(words.length); // The picture lands where the word was.
           }, 260 * style.speed);
+          loading.stop();
           mark.finish().then(open);
         }
       }
@@ -1813,6 +1965,14 @@ function runLoader({
     },
   };
 }
+return { trackLoading, runLoader };
+})();
+
+const kit_moves = (() => {
+const { glide, mix, prefersLess, readStyle, span } = kit_curves;
+const { exits, fitScreen } = kit_exits;
+const { afterNavigation } = kit_reveal;
+const { letters } = kit_text;
 
 /*
  * Transitions for things people press: they lift, turn over and land in their new place.
@@ -1929,7 +2089,11 @@ async function flyTo(element, target, { how = "flip" } = {}) {
   const [x, y] = mid(goal);
   const to = { left: x - from.width * size / 2, top: y - from.height * size / 2, width: from.width * size, height: from.height * size };
   const air = openAir(), copy = air.appendChild(picture(element, from));
-  const { frames, far } = flight(from, from, to, { steep, ...looks[how] ?? looks.flip });
+  // The arc stays on the screen: a bag at the very top leaves little room above it.
+  const look = looks[how] ?? looks.flip, [, high] = mid(from), way = y - high;
+  let rise = look.rise ?? Math.min(150, 26 + Math.hypot(x - mid(from)[0], way) * .2);
+  if (from.top > 0) for (let p = .1; p < .95; p += .1) rise = Math.min(rise, Math.max(0, (high + way * p - from.height * (1 + (size - 1) * p) / 2 - 6) / Math.sin(Math.PI * p)));
+  const { frames, far } = flight(from, from, to, { steep, ...look, rise });
   const duration = tripMs(far, speed);
   copy.animate({ opacity: [1, 1, 0], offset: [0, .9, 1] }, { duration, fill: "forwards" });
   await settled(copy.animate(frames, { duration, fill: "forwards" }));
@@ -1937,6 +2101,9 @@ async function flyTo(element, target, { how = "flip" } = {}) {
   // The target gives a little as it catches.
   target.animate({ scale: [".86", "1"] }, { duration: 460 * speed, easing: spring });
 }
+
+/** What makes an item itself, for lists that are built again instead of moved. */
+const nameOf = item => item.dataset.key || item.dataset.id || item.id || item.querySelector("a[href]")?.href || item.querySelector("img")?.src || item.textContent.trim().replace(/\s+/g, " ").slice(0, 120);
 
 /** What items had before they were raised above the rest. */
 const lifts = new WeakMap();
@@ -1964,6 +2131,20 @@ async function rearrange(containers, change, { how = "flip" } = {}) {
   before.forEach((_, item) => item.getAnimations().filter(animation => animation.id === "wa-move").forEach(animation => animation.cancel()));
 
   const now = items(), moves = [], over = [];
+  // This is their way in, so they don't get another entrance.
+  now.forEach(item => { item.dataset.waInstant = item.dataset.waOn = ""; });
+  // Built again from nothing? Then each new one takes the place of the old one it stands for.
+  if (now.length && !now.some(item => before.has(item))) {
+    const old = new Map([...before.keys()].map(item => [nameOf(item), item]));
+    now.forEach(item => {
+      const same = old.get(nameOf(item));
+      if (!same || !before.has(same)) return;
+      before.set(item, before.get(same));
+      home.set(item, home.get(same));
+      before.delete(same);
+      clones.delete(same);
+    });
+  }
   now.forEach(item => {
     const from = before.get(item), to = item.getBoundingClientRect();
     if (!from) return moves.push([item, [{ opacity: 0, transform: "perspective(700px) rotateX(-90deg)" }, { opacity: 1, transform: "perspective(700px)" }], 520, spring]);
@@ -2060,7 +2241,7 @@ function openCard(card, panel, { how = "flip", onClosed } = {}) {
   const shape = how === "grow" ? { turns: 0, rise: 0, grow: 0 } : { turns: 1, axis: how === "spin" ? "Y" : "X", rise: 40, grow: .05 };
   let running = [], closing = null, air = null;
 
-  const show = () => { if (dialog) panel.showModal(); else panel.hidden = false; };
+  const show = () => { if (!dialog) panel.hidden = false; else if (!panel.open) panel.showModal(); };
   const hide = () => { if (dialog) panel.close(); else panel.hidden = true; };
 
   /** The card shows again, and has the keyboard focus back. */
@@ -2293,7 +2474,1349 @@ function linkPages({ exit = "tiles" } = {}) {
     store.set(null);
   });
 }
+return { flyTo, rearrange, flipTo, openCard, comeIn, goOut, turnPage, linkPages };
+})();
 
+const kit_stage = (() => {
+const { clamp, prefersLess } = kit_curves;
+const { letters } = kit_text;
+
+/*
+ * Everything around a moving piece that isn't the piece: the clock, honest loading, sizes,
+ * colours that follow the theme, the pointer, scrolling, visitors who want less motion, and
+ * cleaning up. spiral.js and gallery.js are built on it; so should anything new be.
+ */
+
+/** From rest to rest with no edge anywhere. For big moves, where `glide` is too sharp. */
+const silk = value => { const t = clamp(value); return t * t * t * (t * (t * 6 - 15) + 10); };
+/** The area under `silk`: how far something has come that starts moving this softly. */
+const silkArea = t => t ** 4 * (t * (t - 3) + 2.5);
+
+/** Takes `state` ({ x, v }) to `goal` like a spring that never swings past it. The same at every frame rate. */
+function follow(state, goal, stiff, seconds) {
+  const go = state.v + stiff * (state.x - goal), fade = Math.exp(-stiff * seconds);
+  state.x = goal + (state.x - goal + go * seconds) * fade;
+  state.v = (state.v - stiff * go * seconds) * fade;
+  return state.x;
+}
+
+/** Loads one picture for a canvas, no larger than it will ever be shown, away from the page's own work. */
+async function openPicture(src, most) {
+  const picture = new Image();
+  if (new URL(src, location.href).origin !== location.origin) picture.crossOrigin = "anonymous";
+  picture.src = src;
+  await picture.decode();
+  const share = Math.min(1, most / picture.naturalWidth);
+  try {
+    return await createImageBitmap(picture, { resizeWidth: Math.max(1, Math.round(picture.naturalWidth * share)), resizeHeight: Math.max(1, Math.round(picture.naturalHeight * share)), resizeQuality: "high" });
+  } catch { return picture; }
+}
+
+/** Any CSS colour as red, green and blue from 0 to 1. */
+function parts(css) {
+  const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  probe.fillStyle = css;
+  probe.fillRect(0, 0, 1, 1);
+  return [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).map(value => value / 255);
+}
+
+/** The items of the hero's `.wa-pictures` list, each with its picture and its link. */
+const picturesOf = host => [...host.querySelectorAll(".wa-pictures > *")]
+  .map(item => ({ item, image: item.matches("img") ? item : item.querySelector("img"), link: item.matches("a") ? item : item.querySelector("a[href]") }))
+  .filter(({ image }) => image);
+
+/**
+ * Runs a piece inside `host` until the function it returns is called.
+ *
+ *   const stop = runStage(host, {
+ *     total: 12,                        how many things load
+ *     make: stage => ({                 build it; stage.width and stage.height are known
+ *       load: index => promise,         start loading one; what it resolves with goes to `add`
+ *       add(thing, index) {},           it has come. At most one in a frame, so handing it over never drops one
+ *       frame(ms) {},                   draw. ms since the last frame, never more than 34
+ *       resize() {}, paint(paper, ink) {}, leave() {}, drop() {},
+ *       get open() {},                  true once people may touch it. Until then the rest stays quiet:
+ *       roll(px) {},                    the wheel, or the page scrolled
+ *       grab() {}, drag(px) {}, release() {},
+ *       point(x, y, event) {},          the pointer, in px from the middle; leave() when it goes
+ *       press(x, y, event) {},          a click that wasn't a drag
+ *       focus(index or null) {},        the keyboard reached a link
+ *     }),
+ *   });
+ *
+ * stage: { host, width, height, calm, here, missing, total, whole, show() }
+ *   calm   the visitor asked for less motion: show the finished picture, and let nothing move by itself
+ *   whole  everything that will come has come
+ *   show() the words may appear; call it when the piece has opened far enough
+ */
+function runStage(host, { total = 0, maxWaitMs = 10000, onOpen, make }) {
+  const calm = prefersLess(), started = performance.now();
+  const measure = () => { stage.width = host.clientWidth || 1; stage.height = host.clientHeight || 1; };
+  const stage = {
+    host, calm, total, width: 1, height: 1, here: 0, missing: 0, whole: !total,
+    show() {
+      if (host.dataset.waPhase === "open") return;
+      host.dataset.waPhase = "open";
+      host.removeAttribute("aria-busy");
+      onOpen?.();
+    },
+  };
+  measure();
+  const piece = make(stage);
+
+  // Words come in one by one, once the piece has opened.
+  host.dataset.waPhase = "loading";
+  host.setAttribute("aria-busy", "true");
+  const heading = host.querySelector(".wa-hero-words :is(h1, h2)");
+  if (heading && heading.dataset.waSplit === undefined && !calm) {
+    heading.dataset.waSplit = "";
+    let count = 0;
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) if (node.data.trim()) {
+      const line = letters(node.data, "words", count);
+      count = line.count;
+      node.replaceWith(line.fragment);
+    }
+    host.style.setProperty("--wa-count", count);
+  }
+
+  const waiting = [];
+  let stopped = false, visible = true, frame = 0, before = 0;
+  Array.from({ length: total }, (_, index) => Promise.resolve().then(() => piece.load?.(index)).then(
+    thing => { if (!stopped) waiting.push([thing, index]); },
+    () => { stage.missing++; },
+  ));
+
+  function draw(now) {
+    frame = requestAnimationFrame(draw);
+    const passed = Math.min(34, Math.max(0, now - before));
+    before = now;
+    const late = performance.now() - started > maxWaitMs;
+    if (waiting.length && !stage.whole) {
+      piece.add?.(...waiting.shift());
+      stage.here++;
+    }
+    stage.whole ||= late || stage.here + stage.missing >= total;
+    piece.frame(passed);
+  }
+  // Off the screen it rests, and goes on where it was.
+  const wake = () => {
+    cancelAnimationFrame(frame);
+    if (stopped || !visible) return;
+    before = performance.now();
+    frame = requestAnimationFrame(draw);
+  };
+
+  // Its colours have a very short transition, so this hears about every change of theme.
+  const probe = host.appendChild(document.createElement("i"));
+  probe.className = "wa-probe";
+  const paint = () => { const css = getComputedStyle(probe); piece.paint?.(parts(css.backgroundColor), parts(css.color)); };
+  paint();
+  probe.addEventListener("transitionend", paint);
+  const sizes = new ResizeObserver(() => { measure(); piece.resize?.(); });
+  sizes.observe(host);
+  const watcher = new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; wake(); });
+  watcher.observe(host);
+
+  let held = null, dragged = false, rolled = -1e9, scrolled = scrollY;
+  const place = event => { const box = host.getBoundingClientRect(); return [event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2]; };
+  function letGo() {
+    if (held?.moved) piece.release?.();
+    delete host.dataset.waHeld;
+    held = null;
+  }
+  const listen = {
+    pointermove(event) {
+      // Let go somewhere outside, where nobody heard it.
+      if (held && !event.buttons) letGo();
+      if (held && held.id === event.pointerId) {
+        const by = event.clientX - held.x;
+        if (!held.moved && Math.abs(by) > 5) {
+          held.moved = dragged = true;
+          held.x = event.clientX;
+          piece.leave?.();
+          piece.grab?.();
+          host.setPointerCapture(event.pointerId);
+          host.dataset.waHeld = "";
+        } else if (held.moved) {
+          piece.drag?.(by);
+          held.x = event.clientX;
+        }
+      } else if (event.pointerType !== "touch" && piece.open) piece.point?.(...place(event), event);
+    },
+    pointerdown(event) {
+      dragged = false;
+      if (!event.button && piece.open && !event.target.closest(".wa-hero-words *")) held = { x: event.clientX, id: event.pointerId, moved: false };
+    },
+    pointerup: letGo, pointercancel: letGo,
+    pointerleave() { if (!held?.moved) piece.leave?.(); },
+    dragstart(event) { event.preventDefault(); },
+    click(event) {
+      // The click at the end of a drag isn't one.
+      if (dragged) { event.preventDefault(); event.stopPropagation(); } else if (piece.open) piece.press?.(...place(event), event);
+      dragged = false;
+    },
+    focusin(event) {
+      const index = picturesOf(host).findIndex(({ item }) => item.contains(event.target));
+      if (index >= 0 && event.target.matches(":focus-visible") && piece.open) piece.focus?.(index);
+    },
+    focusout() { piece.focus?.(null); },
+  };
+  for (const [type, listener] of Object.entries(listen)) host.addEventListener(type, listener, type === "click");
+  // A wheel is heard by itself; a finger, the keys and the scrollbar through the page.
+  const wheel = event => {
+    rolled = event.timeStamp;
+    if (visible && !calm && piece.open && !event.ctrlKey) piece.roll?.(event.deltaMode ? event.deltaY * 32 : event.deltaY);
+  };
+  const scroll = event => {
+    const by = scrollY - scrolled;
+    scrolled = scrollY;
+    if (visible && !calm && piece.open && event.timeStamp - rolled > 400) piece.roll?.(by);
+  };
+  addEventListener("wheel", wheel, { passive: true });
+  addEventListener("scroll", scroll, { passive: true });
+
+  return function stop() {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    sizes.disconnect();
+    watcher.disconnect();
+    for (const [type, listener] of Object.entries(listen)) host.removeEventListener(type, listener, type === "click");
+    removeEventListener("wheel", wheel);
+    removeEventListener("scroll", scroll);
+    probe.remove();
+    piece.drop?.();
+  };
+}
+return { silk, silkArea, follow, openPicture, picturesOf, runStage };
+})();
+
+const kit_spiral = (() => {
+const { clamp, span } = kit_curves;
+const { openPicture, picturesOf, runStage, silk, silkArea } = kit_stage;
+
+/*
+ * Pictures on a spiral around the headline. All of them lie on one long strip, and only the
+ * shape of that strip changes:
+ *  - winding: it comes in flat from the right and winds onto a coil, as far as it has loaded,
+ *  - opening: the coil lets go from the outside in and stretches into a tall spiral,
+ *  - open: the spiral stands still in the room and the pictures slide along it.
+ * One unit is the height of a picture. x goes right, y up and z towards you.
+ */
+
+const mix = (a, b, t) => a + (b - a) * t;
+const turn = Math.PI * 2;
+
+/** Space between two pictures, and the radius of their corners. */
+const gap = .13;
+const corner = .075;
+/** The coil: how wide its hole is, in pictures, and the space between two layers. */
+const hole = .6, layer = .36;
+/** How far one picture at the front is larger than in the middle of the spiral. */
+const near = 1.45;
+/** Units the pictures travel in a second when nobody touches them. */
+const pace = .42;
+/** Where the flat strip meets the coil it starts to bend this early, in radians, so nothing jerks. */
+const early = .55;
+/** How far past its end the strip aims, in pictures. Less makes it arrive more slowly. */
+const runs = 2.2;
+/** How much later the inside of the coil lets go than the outside, as a share of the opening. */
+const loosens = .16;
+
+/** Which of `count` pictures lies at a place of the strip, when every round starts `shift` further on. */
+const pick = (place, count, shift) => (((place + Math.floor(place / count) * shift) % count) + count) % count;
+
+/** The shift that keeps a picture furthest from its own copies: beside it, and right above or below it, a turn away. */
+function spread(count, turned) {
+  let best = 0, most = -1;
+  for (let shift = 0; shift <= count / 2; shift++) {
+    let least = Infinity;
+    for (let j = 0; j < count; j++) for (let far = 1; far < turned * 1.5; far++) {
+      if (pick(j, count, shift) === pick(j + far, count, shift)) least = Math.min(least, far, Math.abs(far - turned));
+    }
+    if (least > most) [best, most] = [shift, least];
+  }
+  return best;
+}
+
+/** Where the columns of one picture are, from -1 to 1, and how high they reach. Its corners are round because of this. */
+function outline(ratio) {
+  const across = [], up = [], bend = 6, flat = 14;
+  for (let i = 0; i <= bend; i++) {
+    const angle = i / bend * Math.PI / 2;
+    across.push(-ratio / 2 + corner * (1 - Math.cos(angle)));
+    up.push(.5 - corner * (1 - Math.sin(angle)));
+  }
+  for (let i = 1; i < flat; i++) {
+    across.push(mix(-ratio / 2 + corner, ratio / 2 - corner, i / flat));
+    up.push(.5);
+  }
+  for (let i = bend; i >= 0; i--) {
+    across.push(-across[i]);
+    up.push(up[i]);
+  }
+  return { across, up };
+}
+
+/** How the spiral stands in a box of this size, in units, and px for one unit. */
+function fit(width, height, ratio) {
+  const wide = clamp((width / height - .6) / .8);
+  const tall = Math.min(height * mix(.2, .27, wide), width * .56 / ratio);
+  const unit = tall / near, radius = width * mix(.46, .39, wide) / unit;
+  // Two strands pass in front, above and below the middle. The headline stands between them.
+  const rise = 2 * height * mix(.3, .37, wide) / tall;
+  const lean = Math.atan(rise / (turn * radius));
+  return { unit, radius, lean, tall, sink: Math.sin(lean), around: radius / Math.cos(lean), depth: radius * near / (near - 1) };
+}
+
+class SpiralMotion {
+  /** For every corner point of every picture: place, then the direction it faces. */
+  points = new Float32Array(0);
+  /** Which picture of the strip is where in `points`. */
+  indices = [];
+  view = { unit: 1, depth: 10, tilt: 0, swing: 0 };
+  phase = "winding";
+  /** How far the coil has opened, 0 to 1. */
+  opened = 0;
+
+  shape;
+  step;
+  /** How many pictures the coil holds, and its length. */
+  coil;
+  length;
+  inner;
+  outer;
+
+  width = 1;
+  height = 1;
+  spiral = fit(1, 1, 1);
+  now = 0;
+  /** How much of the strip has been wound up, and how fast it goes. */
+  wound = { x: 0, v: 0 };
+  started = false;
+  sway = 0;
+  ready = 0;
+  from = { turned: 0, speed: 0 };
+  to = { turned: 0, speed: 0 };
+  /** The point of the strip that is in the middle of the screen. */
+  middle = 0;
+  aside = 0;
+  speed = 0;
+  kick = 0;
+  goal = null;
+  stiff = 24;
+  hold = 0;
+  lifts = new Map();
+  raised = null;
+  lean = { x: 0, y: 0, vx: 0, vy: 0, toX: 0, toY: 0 };
+
+  constructor(ratio, pictures, loadMs, openMs, drift) {
+    Object.assign(this, { ratio, loadMs, openMs, drift });
+    this.shape = outline(ratio);
+    this.step = ratio + gap;
+    // Few pictures go around twice, and very many wait outside.
+    this.coil = pictures < 9 ? pictures * Math.ceil(9 / Math.max(1, pictures)) : Math.min(16, pictures);
+    this.length = this.coil * this.step;
+    this.inner = hole * this.step;
+    this.outer = this.coilAt(this.length);
+  }
+
+  resize(width, height) {
+    this.width = width;
+    this.height = height;
+    this.spiral = fit(width, height, this.ratio);
+    if (!this.started) {
+      this.started = true;
+      this.wound.x = -width / 2 / this.small - .2;
+    }
+    if (this.phase === "opening") this.aim();
+  }
+
+  /** Width in px of the largest picture. */
+  get largest() { return this.spiral.tall * this.ratio; }
+  /** How far the pictures are from the axis they turn around. */
+  get reach() { return mix(this.outer, this.spiral.radius, silk(this.opened)); }
+  get small() { return Math.min(this.height * .6, this.width * .7) / (2 * this.outer); }
+  /** Pictures needed to fill the spiral past the edges of the screen. */
+  get many() {
+    const { unit, sink, depth, radius } = this.spiral;
+    return Math.ceil((this.height / 2 / (unit * depth / (depth + radius)) + 1.1) * 2 / sink / this.step) + 1;
+  }
+
+  /** Radius of the coil at a point of the strip. Every turn lies `layer` further out. */
+  coilAt(a) { return Math.sqrt(this.inner ** 2 + layer / Math.PI * Math.max(0, a)); }
+  coilTurn(a) { return a < 0 ? a / this.inner : (this.coilAt(a) - this.inner) * turn / layer; }
+
+  /** Straight to the open spiral, for visitors who asked for less motion. */
+  skip() {
+    this.phase = "open";
+    this.opened = 1;
+    this.middle = this.length / 2;
+  }
+
+  /** The coil turns on as far as its speed carries it. The strip moves a little up or down, to be in the middle where the turning ends. */
+  aim() {
+    const { from, to, spiral, openMs, drift } = this, seconds = openMs / 1000;
+    to.speed = pace * drift / spiral.around;
+    to.turned = from.turned + Math.max(from.speed * seconds * .42, turn * .6);
+    const off = (to.turned + Math.PI) - (this.length / 2 + pace * drift * seconds / 2) / spiral.around;
+    this.aside = (off - Math.round(off / turn) * turn) * spiral.around;
+  }
+  /** Which point of the strip is in the middle while the coil opens. */
+  middleAt(t) { return this.length / 2 + this.aside * silk(t) + pace * this.drift * this.openMs / 1000 * silkArea(t); }
+
+  /** Which of `count` pictures belongs at a place of the strip. */
+  pick(place, count) {
+    if (this.order?.count !== count) this.order = { count, shift: spread(count, turn * this.spiral.around / this.step) };
+    return pick(place, count, this.order.shift);
+  }
+  order = null;
+
+  /** Lets time pass. `ready` is how much of the coil has loaded, 0 to 1. */
+  advance(ms, ready, calm) {
+    const dt = ms / 1000;
+    this.now += dt;
+    this.ready = ready;
+    if (this.phase === "winding") this.wind(dt);
+    else if (this.phase === "opening") {
+      const over = this.opened + ms / this.openMs - 1;
+      this.opened = Math.min(1, over + 1);
+      if (over >= 0) {
+        this.phase = "open";
+        this.middle = this.middleAt(1);
+        this.speed = pace * this.drift;
+        // The rest of this moment already belongs to the open spiral.
+        this.slide(over * this.openMs / 1000, calm);
+      }
+    } else this.slide(dt, calm);
+
+    const { lean } = this, pull = 5;
+    for (const [x, v, to] of [["x", "vx", "toX"], ["y", "vy", "toY"]]) {
+      const go = lean[v] + pull * (lean[x] - lean[to]), fade = Math.exp(-pull * dt);
+      const next = lean[to] + (lean[x] - lean[to] + go * dt) * fade;
+      lean[v] = (lean[v] - pull * go * dt) * fade;
+      lean[x] = next;
+    }
+    for (const [index, lift] of this.lifts) {
+      const to = index === this.raised ? 1 : 0, stiff = 13;
+      const go = lift.v + stiff * (lift.x - to), fade = Math.exp(-stiff * dt);
+      lift.x = to + (lift.x - to + go * dt) * fade;
+      lift.v = (lift.v - stiff * go * dt) * fade;
+      if (!to && lift.x < .001) this.lifts.delete(index);
+    }
+    this.settle();
+  }
+
+  wind(dt) {
+    const { wound, step, length } = this;
+    const all = this.ready >= 1;
+    // Never past what has loaded. When all of it has, it runs on into the opening.
+    const target = all ? length + step * runs : this.ready * length;
+    const most = (length + this.width / 2 / this.small) / (this.loadMs / 1000), time = .3;
+    const pull = 2 / time, x = pull * dt, fade = 1 / (1 + x + .48 * x * x + .235 * x * x * x);
+    const change = Math.max(-most * time, Math.min(most * time, wound.x - target)), goal = wound.x - change;
+    const push = (wound.v + pull * change) * dt;
+    wound.v = (wound.v - pull * push) * fade;
+    wound.x = goal + (change + push) * fade;
+    // Waiting for a slow connection, the coil rocks back and forth.
+    const waiting = !all && target - wound.x < step * .4 ? 1 : 0;
+    this.sway += (waiting - this.sway) * (1 - Math.exp(-dt * (waiting ? 1.4 : 7)));
+    if (!all || wound.x < length - step * 1.1) return;
+    this.phase = "opening";
+    this.from = { turned: this.coilTurn(this.paid), speed: Math.max(0, wound.v) / this.coilAt(wound.x) };
+    this.aim();
+  }
+  get paid() { return this.wound.x - this.sway * this.step * .16 * (1 - Math.cos(this.now * 2.1)); }
+
+  slide(dt, calm) {
+    const { goal } = this;
+    if (goal !== null) {
+      const go = this.speed + this.stiff * (this.middle - goal), fade = Math.exp(-this.stiff * dt);
+      this.middle = goal + (this.middle - goal + go * dt) * fade;
+      this.speed = (this.speed - this.stiff * go * dt) * fade;
+      return;
+    }
+    // Under the pointer it nearly stops, so a picture can be looked at.
+    this.hold += ((this.raised === null ? 0 : 1) - this.hold) * (1 - Math.exp(-dt * 4));
+    const push = this.kick * (1 - Math.exp(-dt * 14));
+    this.kick -= push;
+    this.speed += push;
+    const rest = calm ? 0 : pace * this.drift * (1 - this.hold * .9), fade = Math.exp(-dt / (calm ? .05 : .75));
+    this.middle += rest * dt + (this.speed - rest) * (1 - fade) * (calm ? .05 : .75);
+    this.speed = rest + (this.speed - rest) * fade;
+  }
+
+  /** Takes hold of the strip, and moves it by so many px. */
+  grab() { this.goal = this.middle; this.stiff = 26; this.kick = 0; }
+  drag(px) { if (this.goal !== null) this.goal -= px / this.spiral.tall; }
+  release() { this.goal = null; }
+  /** A push from the scroll wheel or the page, in px. */
+  push(px) { if (this.phase === "open" && this.goal === null) this.kick += Math.max(-9, Math.min(9, px / this.spiral.tall * .8)); }
+  /** Brings a picture to the front, for people who use the keyboard. */
+  show(picture, pictures) {
+    if (this.phase !== "open") return;
+    const { around } = this.spiral, half = Math.PI * around;
+    let best = Infinity, index = 0;
+    const reach = Math.ceil(half / this.step) + pictures * 2, first = Math.floor(this.middle / this.step) - reach;
+    for (let j = first; j <= first + reach * 2; j++) {
+      if (this.pick(j, pictures) !== picture) continue;
+      for (const side of [-half, half]) {
+        const go = (j + .5) * this.step - side - this.middle;
+        if (Math.abs(go) < Math.abs(best)) [best, index] = [go, j];
+      }
+    }
+    this.goal = this.middle + best;
+    this.stiff = 5;
+    this.raise(index);
+  }
+  raise(index) {
+    this.raised = index;
+    if (index !== null && !this.lifts.has(index)) this.lifts.set(index, { x: 0, v: 0 });
+  }
+  get lifted() { return this.raised; }
+  /** The pointer, from -1 to 1 on both sides. */
+  look(x, y) { this.lean.toX = x; this.lean.toY = y; }
+
+  /** Which picture of the strip lies at this point, counted in px from the middle of the box. */
+  at(px, py) {
+    if (this.phase !== "open") return null;
+    const { unit, depth, tilt, swing } = this.view, { radius, around, sink, lean } = this.spiral;
+    const [a, b, c, d] = [Math.cos(tilt), Math.sin(tilt), Math.cos(swing), Math.sin(swing)];
+    // Out of the view and back into the room.
+    const back = (x, y, z) => {
+      const [v, w] = [y * a + z * b, -y * b + z * a];
+      return [x * c - w * d, v, x * d + w * c];
+    };
+    const eye = back(0, 0, depth), way = back(px / unit, py / unit, -depth);
+    const p = way[0] ** 2 + way[2] ** 2, q = eye[0] * way[0] + eye[2] * way[2], r = eye[0] ** 2 + eye[2] ** 2 - radius ** 2;
+    const inside = q * q - p * r;
+    if (inside < 0) return null;
+    const t = (-q - Math.sqrt(inside)) / p, [x, y, z] = [0, 1, 2].map(i => eye[i] + way[i] * t);
+    const angle = Math.atan2(x, z) - Math.PI;
+    const strand = Math.round((-y / sink / around - angle) / turn), along = (angle + strand * turn) * around;
+    if (Math.abs(y + along * sink) * Math.cos(lean) > .5) return null;
+    const place = (this.middle + along) / this.step, index = Math.floor(place);
+    return Math.abs(place - index - .5) * this.step < this.ratio / 2 ? index : null;
+  }
+
+  /** Works out where every point is. */
+  settle() {
+    const { shape, step, spiral, view, phase } = this, columns = shape.across.length;
+    const e = silk(this.opened), open = phase === "open";
+    view.unit = Math.exp(mix(Math.log(this.small), Math.log(spiral.unit), e));
+    view.depth = 1 / mix(1 / (this.outer * 11), 1 / spiral.depth, e);
+    view.tilt = mix(.62, 0, e) - this.lean.y * .05 * e;
+    view.swing = this.lean.x * .07 * e;
+
+    const middle = open ? this.middle : this.middleAt(this.opened);
+    let first = 0, last = this.coil - 1;
+    if (phase !== "winding") {
+      const start = Math.ceil(middle / step - this.many / 2 - .5);
+      first = open ? start : Math.min(0, start);
+      last = open ? start + this.many - 1 : Math.max(last, start + this.many - 1);
+    }
+    const count = last - first + 1;
+    if (this.points.length !== count * columns * 12) this.points = new Float32Array(count * columns * 12);
+    if (this.indices[0] !== first || this.indices.length !== count) this.indices = Array.from({ length: count }, (_, i) => first + i);
+
+    if (open) {
+      for (let j = first; j <= last; j++) this.along(j - first, (j + .5) * step - middle, 0, this.lifts.get(j)?.x ?? 0);
+      return;
+    }
+
+    // While it winds and opens, the shape differs from point to point, so it is followed from the inside out.
+    const t = this.opened, winding = phase === "winding", { length } = this;
+    const paid = this.paid, turned = winding ? this.coilTurn(paid) : travel(this.from, this.to, this.openMs / 1000, t);
+    const loose = (a) => { const starts = loosens * (1 - clamp(a / length)); return silk(span(t, starts, starts + 1 - loosens)); };
+    let before = 0, angle = -turned, inside = this.coilAt(0);
+    // The part that isn't on the coil yet: where it has come to, and which way it goes.
+    let path = null;
+    for (let j = 0; j < this.coil; j++) for (let i = 0; i < columns; i++) {
+      const a = (j + .5) * step + shape.across[i], half = (a + before) / 2, m = winding ? 0 : loose(half);
+      angle += (a - before) * Math.cos(spiral.lean * m) / mix(this.coilAt(half), spiral.radius, m);
+      const now = winding ? 0 : loose(a), radius = mix(this.coilAt(a), spiral.radius, now), out = (radius - inside) / (a - before);
+      before = a;
+      inside = radius;
+      const y = -(a - middle) * spiral.sink * now, lean = spiral.lean * now;
+      if (angle > -early) {
+        // The radius a little further in, at an angle this side has already passed.
+        const at = (back) => radius - out * Math.min(a, (angle - back) * radius);
+        path ??= { angle: -early, x: -Math.sin(early) * at(-early), z: Math.cos(early) * at(-early) };
+        const steps = Math.ceil((angle - path.angle) / .04), by = (angle - path.angle) / steps;
+        for (let k = 0; k < steps; k++) {
+          const half = path.angle + by / 2, way = straighten(half), wider = out * (1 - silk((half + early) / (2 * early))), go = by * at(half);
+          path.x += (Math.cos(way) + Math.sin(way) * wider) * go;
+          path.z += (Math.cos(way) * wider - Math.sin(way)) * go;
+          path.angle += by;
+        }
+        this.column(j - first, i, path.x, y, path.z, straighten(angle), lean, shape.up[i]);
+      } else this.column(j - first, i, Math.sin(angle) * radius, y, Math.cos(angle) * radius, angle, lean, shape.up[i]);
+    }
+    if (winding) return;
+    // The strands above and below catch up along the spiral.
+    const away = 1 - silk(span(t, .12, 1)), late = away * 1.7 / spiral.sink, outside = angle + (length - before) / spiral.around;
+    for (let j = first; j <= last; j++) {
+      if (j >= 0 && j < this.coil) continue;
+      const a = (j + .5) * step + (j < 0 ? -late : late);
+      const real = j < 0 ? a / spiral.around - turned : outside + (a - length) / spiral.around;
+      this.along(j - first, a - middle, real - Math.PI - (a - middle) / spiral.around, 0, away * (j < 0 ? 7 : -7));
+    }
+  }
+
+  /** One picture on the open spiral, `along` units from the middle of the screen and `above` its place. */
+  along(slot, along, off, lift, above = 0) {
+    const { shape, spiral } = this, { around, radius, sink, lean } = spiral;
+    const centre = Math.PI + along / around + off, [s, c] = [Math.sin(centre), Math.cos(centre)];
+    for (let i = 0; i < shape.across.length; i++) {
+      const wide = shape.across[i], angle = centre + wide / around;
+      let [x, y, z] = [Math.sin(angle) * radius, above - (along + wide) * sink, Math.cos(angle) * radius];
+      if (lift > 0) {
+        // It comes towards you, larger and flatter.
+        const flat = wide * Math.cos(lean), amount = lift * .6, size = 1 + lift * .07;
+        x = mix(x, s * radius + c * flat, amount) * size + s * lift * .1;
+        z = mix(z, c * radius - s * flat, amount) * size + c * lift * .1;
+        y = -along * sink - wide * sink * size;
+        this.column(slot, i, x, y, z, centre + wide / around * (1 - amount), lean, shape.up[i] * size);
+      } else this.column(slot, i, x, y, z, angle, lean, shape.up[i]);
+    }
+  }
+
+  /** The upper and lower point of one column. `angle` is where it faces, `lean` how steep the strip is there. */
+  column(slot, i, x, y, z, angle, lean, up) {
+    const { points } = this, [s, c] = [Math.sin(angle), Math.cos(angle)], over = Math.sin(lean) * up, high = Math.cos(lean) * up;
+    let at = (slot * this.shape.across.length + i) * 12;
+    for (const side of [1, -1]) {
+      points[at++] = x + c * over * side;
+      points[at++] = y + high * side;
+      points[at++] = z - s * over * side;
+      points[at++] = s;
+      points[at++] = 0;
+      points[at++] = c;
+    }
+  }
+}
+
+/** From turning with the coil to lying flat, with the bend fading out evenly in between. */
+function straighten(angle) {
+  const u = clamp((angle + early) / (2 * early));
+  return u === 0 ? angle : early * (2 * u - 2 * u ** 3 + u ** 4 - 1);
+}
+
+/** From one turning speed to another without a jolt, and exactly to a given place. */
+function travel(from, to, seconds, t) {
+  const way = to.turned - from.turned, a = from.speed * seconds, b = to.speed * seconds;
+  return from.turned + a * t + t ** 3 * ((10 * way - 6 * a - 4 * b) + t * ((-15 * way + 8 * a + 7 * b) + t * (6 * way - 3 * a - 3 * b)));
+}
+
+const vertex = `#version 300 es
+layout(location = 0) in vec3 place;
+layout(location = 1) in vec3 facing;
+layout(location = 2) in vec2 spot;
+uniform mat3 room;
+uniform vec2 half_;
+uniform float depth, unit;
+out vec3 normal, sight;
+out vec2 at;
+out float far;
+void main() {
+  vec3 p = room * place;
+  float w = 1. - p.z / depth;
+  normal = room * facing;
+  sight = vec3(0., 0., depth) - p;
+  at = spot;
+  far = p.z;
+  gl_Position = vec4(p.xy * unit / half_, -p.z / depth * .5 * w, w);
+}`;
+
+const fragment = `#version 300 es
+precision highp float;
+in vec3 normal, sight;
+in vec2 at;
+in float far;
+uniform sampler2D art;
+uniform vec3 paper, ink;
+uniform vec2 crop, size;
+uniform float shown, ring, radius, haze, bright;
+out vec4 pixel;
+void main() {
+  vec3 n = normalize(normal), eye = normalize(sight);
+  float towards = dot(n, eye);
+  bool front = towards > 0.;
+  vec3 blank = mix(paper, ink, .14);
+  vec3 picture = mix(blank, texture(art, (at - .5) * crop + .5).rgb, shown);
+  vec3 seen = front ? picture : mix(blank, picture, .34);
+  // Flat on, a picture keeps exactly its own colours. Turned away it gets darker.
+  float level = mix(mix(.4, .74, bright), 1., smoothstep(0., .8, abs(towards)));
+  float shine = front ? pow(max(dot(reflect(-eye, n), normalize(vec3(-.72, .3, .62))), 0.), 26.) * .16 : 0.;
+  seen = seen * level + shine * mix(1., .5, bright);
+  // A hairline, so a dark picture still ends somewhere on a dark page. For the keyboard it is a frame.
+  vec2 q = abs((at - .5) * size) - size * .5 + ${corner};
+  float edge = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - ${corner}, soft = fwidth(edge), wide = max(soft * 1.1, .04 * ring);
+  seen = mix(seen, ink, mix(.17, 1., ring) * smoothstep(-wide - soft, -wide, edge));
+  // Further away it fades into the page.
+  seen = mix(seen, paper, haze * (1. - smoothstep(-radius, radius * .75, far)));
+  pixel = vec4(seen, 1.);
+}`;
+
+class Sheets {
+  gl;
+  at = {};
+  buffers;
+  blank;
+  /** How well pictures seen from the side may be read. */
+  fine;
+  slots = 0;
+  /** In the order they came in. */
+  pictures = [];
+
+  /** Throws when the browser has no WebGL 2 to offer. */
+  constructor(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, depth: true, premultipliedAlpha: true, powerPreference: "high-performance" });
+    if (!gl) throw new Error("no webgl");
+    this.gl = gl;
+    const program = gl.createProgram();
+    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = gl.createShader(kind);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("no shader");
+    gl.useProgram(program);
+    for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+      const { name } = gl.getActiveUniform(program, i);
+      this.at[name] = gl.getUniformLocation(program, name);
+    }
+
+    this.buffers = { points: gl.createBuffer(), spots: gl.createBuffer(), order: gl.createBuffer() };
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.points);
+    for (let i = 0; i < 2; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.spots);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.order);
+
+    // Asked once: every question makes the page wait for the graphics chip.
+    const fine = gl.getExtension("EXT_texture_filter_anisotropic");
+    this.fine = fine && { name: fine.TEXTURE_MAX_ANISOTROPY_EXT, most: Math.min(8, gl.getParameter(fine.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) };
+    this.blank = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.blank);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0, 0, 0, 0);
+  }
+
+  /** Hands one picture to the graphics chip, with smaller copies so it stays calm at every size. */
+  add(image, ratio, now) {
+    const { gl, fine } = this, texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.name, fine.most);
+    // It fills its sheet, like `object-fit: cover`.
+    const own = image.width / image.height / ratio;
+    this.pictures.push({ texture, crop: own > 1 ? [1 / own, 1] : [1, own], since: now });
+    if (image instanceof ImageBitmap) image.close();
+  }
+
+  resize(width, height) {
+    const { gl, canvas, at } = this;
+    // Very large screens get a little less, to stay fluid.
+    const density = Math.min(2, devicePixelRatio || 1, Math.sqrt(5e6 / (width * height)));
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(at.half_, width / 2, height / 2);
+  }
+
+  colours(paper, ink) {
+    const { gl, at } = this;
+    gl.uniform3fv(at.paper, paper);
+    gl.uniform3fv(at.ink, ink);
+    gl.uniform1f(at.bright, paper[0] * .3 + paper[1] * .6 + paper[2] * .1 > .5 ? 1 : 0);
+  }
+
+  /** The points of each sheet that never change: where it is in the picture, and which three make a triangle. */
+  prepare(slots, { shape, ratio }) {
+    const { gl } = this, wide = shape.across.length, spots = [], order = [];
+    for (let slot = 0; slot < slots; slot++) for (let i = 0; i < wide; i++) {
+      const u = shape.across[i] / ratio + .5, first = (slot * wide + i) * 2;
+      spots.push(u, .5 - shape.up[i], u, .5 + shape.up[i]);
+      if (i < wide - 1) order.push(first, first + 1, first + 2, first + 2, first + 1, first + 3);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.spots);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(spots), gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(order), gl.STATIC_DRAW);
+    this.slots = slots;
+  }
+
+  /** `whole`: every picture is here, so the strip starts over after the last. */
+  draw(motion, now, whole, ringed) {
+    const { gl, at, pictures } = this, { view, points, indices, shape, ratio, opened } = motion;
+    if (indices.length > this.slots) this.prepare(indices.length, motion);
+    const [a, b, c, d] = [Math.cos(view.tilt), Math.sin(view.tilt), Math.cos(view.swing), Math.sin(view.swing)];
+    gl.uniformMatrix3fv(at.room, false, [c, b * d, -a * d, 0, a, b, d, -b * c, a * c]);
+    gl.uniform1f(at.unit, view.unit);
+    gl.uniform1f(at.depth, view.depth);
+    gl.uniform1f(at.radius, motion.reach);
+    gl.uniform1f(at.haze, .16 + .5 * opened);
+    gl.uniform2f(at.size, ratio, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.points);
+    gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const each = (shape.across.length - 1) * 6;
+    indices.forEach((index, slot) => {
+      const count = pictures.length, picture = count && whole ? pictures[motion.pick(index, count)] : pictures[index];
+      gl.bindTexture(gl.TEXTURE_2D, picture?.texture ?? this.blank);
+      gl.uniform2fv(at.crop, picture?.crop ?? [1, 1]);
+      const t = picture ? Math.min(1, (now - picture.since) / 450) : 0;
+      gl.uniform1f(at.shown, t * t * (3 - 2 * t));
+      gl.uniform1f(at.ring, index === ringed ? 1 : 0);
+      gl.drawElements(gl.TRIANGLES, each, gl.UNSIGNED_SHORT, slot * each * 2);
+    });
+  }
+
+  /** Hands the graphics memory back at once. */
+  drop() { this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
+}
+
+/**
+ * Turns a `.wa-hero` into the spiral. Use `hero(host, { shape: "spiral" })` from gallery.js, which
+ * falls back to another shape in browsers without WebGL 2; this one throws there.
+ * @param {HTMLElement} host
+ * @param {{ ratio?: number, drift?: number, loadMs?: number, openMs?: number, maxWaitMs?: number, onOpen?: () => void, onLost?: () => void }} [options]
+ * @returns {() => void} stops it and cleans up
+ */
+function spiral(host, { ratio = 1.6, drift = 1, loadMs = 1800, openMs = 2400, maxWaitMs, onOpen, onLost } = {}) {
+  const pictures = picturesOf(host), canvas = document.createElement("canvas"), sheets = new Sheets(canvas);
+  /** Which picture came in as which: the first to load is the first on the strip. */
+  const arrived = [];
+  canvas.className = "wa-hero-canvas";
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.addEventListener("webglcontextlost", () => canvas.isConnected && onLost?.());
+  host.append(canvas);
+
+  return runStage(host, {
+    total: pictures.length, maxWaitMs, onOpen,
+    make(stage) {
+      const motion = new SpiralMotion(ratio, pictures.length, loadMs, openMs, drift);
+      let clock = 0, ring = null;
+      const resize = () => { motion.resize(stage.width, stage.height); sheets.resize(stage.width, stage.height); };
+      const pictureAt = strip => pictures[arrived[motion.pick(strip, arrived.length)]];
+      resize();
+      if (stage.calm) motion.skip();
+      const most = Math.min(1400, motion.largest * Math.min(2, devicePixelRatio || 1) * 1.1);
+      return {
+        resize,
+        load: index => openPicture(pictures[index].image.currentSrc || pictures[index].image.src, most),
+        add(image, index) { sheets.add(image, ratio, clock); arrived.push(index); },
+        paint: (paper, ink) => sheets.colours(paper, ink),
+        frame(ms) {
+          clock += ms;
+          const { here, total, whole } = stage;
+          if (whole && !here) return stage.show();
+          motion.advance(ms, whole ? 1 : Math.min(here / motion.coil, here / total), stage.calm);
+          sheets.draw(motion, clock, whole, ring);
+          canvas.dataset.waSet = "";
+          if (stage.calm || motion.opened > .7) stage.show();
+        },
+        get open() { return motion.phase === "open"; },
+        roll: px => motion.push(px),
+        grab: () => motion.grab(), drag: px => motion.drag(px), release: () => motion.release(),
+        point(x, y, event) {
+          if (!stage.calm) motion.look(x / stage.width * 2, y / stage.height * 2);
+          const found = event.target === canvas ? motion.at(x, -y) : null;
+          ring = null;
+          motion.raise(found);
+          canvas.style.cursor = found !== null && pictureAt(found)?.link ? "pointer" : "";
+        },
+        leave() { motion.raise(null); motion.look(0, 0); },
+        press(x, y, event) {
+          const found = event.target === canvas ? motion.at(x, -y) : null;
+          if (found === null) return;
+          // The real link does the rest: new tabs, routers, everything.
+          const { ctrlKey, metaKey, shiftKey } = event, picture = pictureAt(found);
+          (picture?.link ?? picture?.item)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, ctrlKey, metaKey, shiftKey }));
+        },
+        focus(index) {
+          const strip = index === null ? -1 : arrived.indexOf(index);
+          if (strip < 0) { motion.release(); motion.raise(null); ring = null; return; }
+          motion.show(strip, arrived.length);
+          ring = motion.lifted;
+        },
+        drop() { canvas.remove(); sheets.drop(); },
+      };
+    },
+  });
+}
+return { spiral };
+})();
+
+const kit_gallery = (() => {
+const { span } = kit_curves;
+const { spiral } = kit_spiral;
+const { follow, picturesOf, runStage, silk, silkArea } = kit_stage;
+
+/*
+ * Pictures that load onto a neat pile and then open into a shape around the headline.
+ *
+ * A shape says how large a picture is and where it stands. That is all there is to a new one:
+ *   words  where the headline goes: middle, top or bottom
+ *   size   (width, height) => px, how wide one picture is in a hero of this size
+ *   along  ({ count, wide, width, height }) => px, how long the way is they travel on
+ *   place  (u, box, index) => { x, y, z, turn, tilt, lean, size, show, layer }
+ *          u is the place on that way: 0 is the front, it runs from -.5 to .5 and then starts over.
+ *          x, y, z in px from the middle; turn, tilt and lean in degrees around the upright,
+ *          the level and the forward axis; show from 0 to 1; layer is what lies on top, by itself
+ *          the nearest. Leave out what isn't needed.
+ * `box` is { count, wide, tall, width, height, along }.
+ */
+const full = Math.PI * 2, degrees = 180 / Math.PI;
+/** A phone held upright: nothing fits beside the headline there. */
+const narrow = width => width < 700;
+/** Half the width and height of the orbit. On a phone its sides are off the screen. */
+const orbit = ({ wide, width, height }) => narrow(width) ? [width / 2 + wide * .55, height * .31] : [width * .46, height * .36];
+const shapes = {
+  /** A ring that turns, seen from a little above. */
+  ring: {
+    words: "top",
+    size: (width, height) => narrow(width) ? Math.min(width * .62, height * .4) : Math.min(width * .46, height * .48),
+    along: ({ count, wide }) => Math.max(count, 7) * wide * 1.14,
+    place(u, { along, height, width }) {
+      const angle = u * full, radius = along / full;
+      return { x: Math.sin(angle) * radius, y: height * (narrow(width) ? .13 : .19) - (1 - Math.cos(angle)) * radius * .1, z: (Math.cos(angle) - 1) * radius, turn: angle * degrees, show: .3 + .7 * span(Math.cos(angle), -.6, .7) };
+    },
+  },
+  /** An ellipse around the headline, nearest at the bottom. */
+  orbit: {
+    words: "middle",
+    size: (width, height) => narrow(width) ? width * .42 : Math.min(width * .25, height * .28),
+    along: box => full * Math.sqrt((orbit(box)[0] ** 2 + orbit(box)[1] ** 2) / 2),
+    place(u, box) {
+      const angle = u * full, near = Math.cos(angle), [across, down] = orbit(box);
+      return { x: Math.sin(angle) * across, y: Math.sign(near) * Math.abs(near) ** .8 * down, z: near * 190 - 190, turn: -Math.sin(angle) * 24, lean: Math.sin(angle) * near * -7 };
+    },
+  },
+  /** A band that rolls like a wave across the screen. */
+  wave: {
+    words: "top",
+    size: (width, height) => Math.min(width * (narrow(width) ? .64 : .5), height * .42),
+    along: ({ count, wide, width }) => Math.max(count * wide * 1.2, width + wide * 2.4),
+    place(u, { along, width, height }) {
+      const x = u * along, at = x / Math.max(width, 700) * full * .8;
+      return { x, y: height * (narrow(width) ? .14 : .18) + Math.sin(at) * height * .085, z: Math.cos(at) * 55 - 55, turn: Math.sin(at) * -26, lean: Math.cos(at) * 5 };
+    },
+  },
+  /** Flying through them. They come out from behind the headline and pass by. */
+  tunnel: {
+    words: "middle",
+    size: (width, height) => Math.min(width * .4, height * .34),
+    along: ({ count }) => Math.max(count * 190, 1500),
+    place(u, { width, height, along }, index) {
+      // Around the headline, the next one never near the last. On a phone only above and below it.
+      const round = index * 2.39996, angle = narrow(width) ? Math.sign(Math.sin(round) || 1) * full / 4 + Math.cos(round) * .75 : round;
+      const z = 780 - (.5 - u) * along;
+      return { x: Math.cos(angle) * width * .47, y: Math.sin(angle) * height * .42, z, turn: Math.cos(angle) * -34, tilt: Math.sin(angle) * 24, show: span(z, -640, -420) * (1 - span(z, 690, 780)) };
+    },
+  },
+  /** Held like cards in a hand. */
+  fan: {
+    words: "top",
+    size: (width, height) => Math.min(width * (narrow(width) ? .56 : .44), height * .4),
+    along: ({ count, wide, height, width }) => Math.max(count * wide * (narrow(width) ? .88 : .74), Math.min(height * 6, width * 2.4)),
+    place(u, { along, width, height }) {
+      const radius = narrow(width) ? width * 1.7 : height * 1.5, angle = u * along / radius;
+      return { x: Math.sin(angle) * radius, y: height * (narrow(width) ? .1 : .16) + (1 - Math.cos(angle)) * radius, z: 0, lean: angle * degrees, layer: u * 1000 };
+    },
+  },
+};
+
+const wrap = u => u - Math.floor(u + .5);
+const kinds = ["x", "y", "z", "turn", "tilt", "lean"];
+
+function gallery(host, { shape = "orbit", ratio = 1.4, drift = 1, loadMs = 1300, openMs = 1900, maxWaitMs, onOpen } = {}) {
+  const form = typeof shape === "string" ? shapes[shape] ?? shapes.orbit : shape;
+  const pictures = picturesOf(host);
+  const count = pictures.length, list = pictures[0]?.item.parentElement;
+  host.dataset.waWords = form.words ?? "middle";
+
+  return runStage(host, {
+    total: count, maxWaitMs, onOpen,
+    make(stage) {
+      const box = { count, wide: 0, tall: 0, width: 0, height: 0, along: 1 };
+      /** One for each picture: how far it has come onto the pile, and how much it is lifted. */
+      const states = pictures.map(() => ({ landed: { x: 0, v: 0 }, lift: { x: 0, v: 0 }, order: -1 }));
+      const seconds = openMs / 1000, pace = () => 62 * drift / box.along;
+      let now = 0, gap = 0, landed = 0, opened = stage.calm ? 1 : 0, offset = 0, speed = 0, kick = 0, goal = null, stiff = 26, raised = null, hold = 0;
+
+      function resize() {
+        const { width, height } = stage;
+        Object.assign(box, { width, height, wide: Math.round(form.size?.(width, height) ?? Math.min(width * .4, height * .4)) });
+        box.tall = Math.round(box.wide / ratio);
+        box.along = form.along?.(box) ?? count * box.wide * 1.15;
+        list.style.setProperty("--wa-wide", `${box.wide}px`);
+        list.style.setProperty("--wa-tall", `${box.tall}px`);
+      }
+      resize();
+      list.dataset.waSet = "";
+
+      function put(index) {
+        const { item } = pictures[index], { landed: here, lift, order } = states[index];
+        const u = wrap(index / count + offset), end = form.place(u, box, index);
+        const share = .42, go = silk(span(opened, (1 - share) * (1 - Math.max(0, order) / Math.max(1, count - 1)) * .9, (1 - share) * (1 - Math.max(0, order) / Math.max(1, count - 1)) * .9 + share + (1 - share) * .1));
+        let at = { size: 1, show: 1, ...end };
+        if (go < 1) {
+          // On the pile: nearly straight, the last on top. It comes from below, turning.
+          const away = 1 - here.x, pile = { x: away * box.width * .16, y: away * (box.height / 2 + box.tall), z: order * 2, turn: away * -30, tilt: away * 46, lean: (index * 37 % 11 - 5) * 1.3 + away * 16 };
+          for (const kind of kinds) at[kind] = pile[kind] + ((end[kind] ?? 0) - pile[kind]) * go;
+          // Off the pile first, then to its place. Straight behind it, it would jump through the others.
+          const side = Math.sign(end.x || .5 - index % 2), free = 1 - Math.min(1, Math.abs(end.x ?? 0) / box.wide);
+          at.x += side * free * Math.sin(Math.PI * go) * box.wide * .95;
+          at.z += Math.sin(Math.PI * go) * 120;
+          // Seen through only once it is free of the others.
+          at.show = (order < 0 ? 0 : 1) + (at.show - 1) * span(go, .6, 1);
+          at.size = 1 + (at.size - 1) * go;
+        }
+        const up = lift.x, layer = Math.round((go < .7 && order >= 0 ? 5000 + order : at.layer ?? at.z ?? 0) + (up > .05 ? 9000 : 0));
+        if (states[index].layer !== layer) item.style.zIndex = states[index].layer = layer;
+        item.style.transform = `translate3d(${(at.x ?? 0).toFixed(2)}px, ${((at.y ?? 0) - up * 10).toFixed(2)}px, ${((at.z ?? 0) + up * 70).toFixed(2)}px) rotateZ(${((at.lean ?? 0) * (1 - up * .8)).toFixed(3)}deg) rotateY(${((at.turn ?? 0) * (1 - up * .6)).toFixed(3)}deg) rotateX(${((at.tilt ?? 0) * (1 - up * .6)).toFixed(3)}deg) scale(${at.size.toFixed(4)})`;
+        item.style.opacity = at.show.toFixed(3);
+        item.style.pointerEvents = opened === 1 && at.show > .5 ? "" : "none";
+      }
+
+      function slide(dt) {
+        if (goal !== null) {
+          const state = { x: offset, v: speed };
+          offset = follow(state, goal, stiff, dt);
+          speed = state.v;
+          return;
+        }
+        // Under the pointer it nearly stops, so a picture can be looked at.
+        hold += ((raised === null ? 0 : 1) - hold) * (1 - Math.exp(-dt * 4));
+        const push = kick * (1 - Math.exp(-dt * 14)), rest = stage.calm ? 0 : pace() * (1 - hold * .9), settle = stage.calm ? .05 : .75, fade = Math.exp(-dt / settle);
+        kick -= push;
+        speed += push;
+        offset += rest * dt + (speed - rest) * (1 - fade) * settle;
+        speed = rest + (speed - rest) * fade;
+      }
+
+      return {
+        resize,
+        async load(index) {
+          const { image } = pictures[index];
+          image.loading = "eager";
+          await image.decode();
+        },
+        add(_, index) { states[index].waiting = true; },
+        frame(ms) {
+          const dt = ms / 1000;
+          now += ms;
+          // One after the other, as quickly as they load but never all at once.
+          const next = states.find(state => state.waiting);
+          if (next && now >= gap) {
+            next.waiting = false;
+            next.order = landed++;
+            if (stage.calm) next.landed.x = 1;
+            gap = now + loadMs / Math.max(1, count);
+          }
+          for (const { landed, order, lift } of states) {
+            if (order >= 0 && landed.x < 1) follow(landed, 1, 9, dt);
+            if (landed.x > .9995) landed.x = 1;
+          }
+          states.forEach(({ lift }, index) => { if (lift.x > .001 || index === raised) follow(lift, index === raised ? 1 : 0, 13, dt); else lift.x = 0; });
+          if (opened < 1) {
+            if (stage.whole && !states.some(({ waiting, landed, order }) => waiting || order >= 0 && landed.x < .97)) {
+              opened = Math.min(1, opened + ms / openMs);
+              offset = pace() * seconds * silkArea(opened);
+              speed = pace();
+            }
+          } else slide(dt);
+          for (let index = 0; index < count; index++) put(index);
+          // Words wait until the pictures are out of their way. At the top they are sooner.
+          if (opened > (host.dataset.waWords === "top" ? .5 : .86) || stage.whole && !landed) stage.show();
+        },
+        get open() { return opened === 1; },
+        roll(px) { if (goal === null) kick += Math.max(-1, Math.min(1, px / 400)) * box.wide * 3 / box.along; },
+        grab() { goal = offset; stiff = 26; kick = 0; },
+        drag(px) { if (goal !== null) goal += px / box.along; },
+        release() { goal = null; },
+        point(x, y, event) { const found = pictures.findIndex(({ item }) => item.contains(event.target)); raised = found < 0 ? null : found; },
+        leave() { raised = null; },
+        // The keyboard brings it to the front.
+        focus(index) {
+          raised = index;
+          goal = index === null ? null : offset - wrap(index / count + offset);
+          stiff = 5;
+        },
+        drop() {
+          pictures.forEach(({ item }) => item.removeAttribute("style"));
+          delete list.dataset.waSet;
+        },
+      };
+    },
+  });
+}
+
+/**
+ * A hero with moving pictures and a loader of its own. Markup:
+ *   <section class="wa-hero">
+ *     <div class="wa-hero-words"><h1>…</h1><p>…</p></div>
+ *     <ul class="wa-pictures"><li><a href="…"><img src="…" alt="…"></a></li> …</ul>
+ *   </section>
+ * shape: spiral | ring | orbit | wave | tunnel | fan, or one of your own (see the top of this file).
+ * @param {HTMLElement} host
+ * @param {{ shape?: string | object, ratio?: number, drift?: number, loadMs?: number, openMs?: number, maxWaitMs?: number, onOpen?: () => void }} [options]
+ * @returns {() => void} stops it and cleans up
+ */
+function hero(host, { shape = "spiral", ...options } = {}) {
+  let stop = () => {};
+  const other = () => { stop(); stop = gallery(host, { ...options, shape: "orbit" }); };
+  host.dataset.waShape = typeof shape === "string" ? shape : "own";
+  if (!picturesOf(host).length) { console.error("web-animation: a hero needs pictures inside an element with the class wa-pictures."); host.dataset.waPhase = "open"; return stop; }
+  if (shape !== "spiral") stop = gallery(host, { ...options, shape });
+  else {
+    try { stop = spiral(host, { ...options, onLost() { host.dataset.waShape = "orbit"; other(); } }); } catch { host.dataset.waShape = "orbit"; other(); }
+  }
+  return () => stop();
+}
+return { shapes, hero };
+})();
+
+const kit_head = (() => {
+/*
+ * What has to run in <head>, before anything is painted: it hides what will enter, and covers the
+ * page until the loader takes over. If the rest never arrives, everything shows after 6 seconds.
+ */
+const headCode = `(({ loader, hero, marks = {}, pages }) => {
+  const root = document.documentElement, get = key => { try { return sessionStorage.getItem(key); } catch { return null; } };
+  root.classList.add("wa-js");
+  const chosen = Object.entries(marks).map(([selector, kind]) => /^each /.test(kind) ? ":is(" + selector + ") > *" : selector);
+  if (chosen.length) document.head.appendChild(document.createElement("style")).textContent = "@media (prefers-reduced-motion: no-preference) { .wa-js :is(" + chosen.join(", ") + "):not([data-wa-on], [data-wa-on] *, .wa-hero *, .wa-skip, .wa-skip *) { opacity: 0 } }";
+  const covered = loader && !hero && (loader.once === "always" || !get("wa-seen")) || pages && get("wa-turn") !== null;
+  if (covered && !matchMedia("(prefers-reduced-motion: reduce)").matches) root.classList.add("wa-loading");
+  setTimeout(() => root.dataset.waReady === undefined && root.classList.remove("wa-js", "wa-loading"), 6000);
+})`;
+
+/** The same as one inline script, for pages that have no site.js. `site` is the object \`start\` gets. */
+const headScript = ({ loader, hero, marks, pages }) =>
+  `${headCode}(${JSON.stringify({ loader: loader && { once: loader.once }, hero: Boolean(hero), marks, pages: Boolean(pages) }).replaceAll("<", "\\u003c")});`;
+return { headCode, headScript };
+})();
+
+const kit_start = (() => {
+const { rollNumber } = kit_roll;
+const { afterNavigation, startReveal, useMarks } = kit_reveal;
+const { runLoader } = kit_loader;
+const { flipTo, flyTo, linkPages, openCard, rearrange } = kit_moves;
+const { openFrom } = kit_view;
+const { hero: runHero } = kit_gallery;
+
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
+const shown = element => element.getClientRects().length > 0;
+
+/** The closest match around `from`: inside it, or inside the nearest thing around it that has one. */
+function nearest(from, selector) {
+  for (let node = from; node; node = node.parentElement) {
+    const found = node !== from && node.matches(selector) ? node : [...node.querySelectorAll(selector)].find(shown);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Resolves just before the browser paints what the site's own code changed inside `elements`. */
+function siteChanges(elements) {
+  return new Promise(resolve => {
+    const done = () => { watcher.disconnect(); clearTimeout(late); resolve(nextFrame()); };
+    const watcher = new MutationObserver(done), late = setTimeout(done, 900);
+    for (const element of elements) watcher.observe(element, { childList: true, subtree: true, attributes: true, characterData: true });
+  });
+}
+
+/**
+ * Transitions around what the site does already. Each press is noticed before the site's own code
+ * runs; the page as it was is remembered, and the way to what it became is played. No code of the
+ * site has to change, and frameworks need nothing special.
+ */
+function listen(presses) {
+  const busy = new WeakSet();
+  let passing = false;
+  const moves = {
+    fly({ fly, to, how }, pressed) {
+      const thing = nearest(pressed, fly), goal = [...document.querySelectorAll(to)].find(shown);
+      if (thing && goal) flyTo(thing, goal, { how });
+    },
+    rearrange({ rearrange: lists, how }) {
+      const found = [...document.querySelectorAll(lists)];
+      if (found.length) rearrange(found, () => siteChanges(found), { how });
+    },
+    flip({ flip, axis }, pressed) {
+      const found = [...document.querySelectorAll(flip)].filter(shown);
+      if (found.length) flipTo(found, () => siteChanges(found), { axis });
+    },
+    open({ open, close = "[data-close], [aria-label*=close i], form[method=dialog] button", how }, pressed) {
+      const panel = document.querySelector(open);
+      if (!panel) return;
+      // The site fills the panel first.
+      nextFrame().then(() => {
+        const { close: shut } = openCard(pressed, panel, { how, onClosed: () => panel.removeEventListener("click", leave, true) });
+        function leave(event) {
+          if (!event.target.closest(close)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          shut();
+        }
+        panel.addEventListener("click", leave, true);
+      });
+    },
+    theme(_, pressed, event) {
+      // The site's own switch has to run inside the change, so the press is held back and given again there.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openFrom(pressed, () => {
+        passing = true;
+        pressed.click();
+        passing = false;
+        return new Promise(resolve => setTimeout(resolve, 40));
+      });
+    },
+  };
+  const act = event => {
+    if (passing || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    for (const [selector, move] of Object.entries(presses)) {
+      const pressed = event.target.closest?.(selector);
+      if (!pressed || busy.has(pressed) || pressed.disabled) continue;
+      const typed = pressed.matches("textarea, input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit])");
+      if (event.type !== (typed ? "input" : pressed.matches("select, input:not([type=button], [type=submit])") ? "change" : "click")) continue;
+      // A label passes its click on to its box; that is still one press.
+      busy.add(pressed);
+      nextFrame().then(() => busy.delete(pressed));
+      const kind = Object.keys(moves).find(name => move[name]);
+      if (!kind) { console.error(`web-animation: "${selector}" in presses needs one of: ${Object.keys(moves).join(", ")}.`); continue; }
+      moves[kind](move, pressed, event);
+    }
+  };
+  for (const type of ["click", "change", "input"]) document.addEventListener(type, act, true);
+  return () => { for (const type of ["click", "change", "input"]) document.removeEventListener(type, act, true); };
+}
+
+/** Runs `make` for every match, now or later, and what it returned when that match is gone. */
+function live(selector, content, make) {
+  const running = new Map();
+  const look = () => {
+    running.forEach((stop, element) => { if (!element.isConnected) { running.delete(element); stop(); } });
+    document.querySelectorAll(selector).forEach(element => running.has(element) || running.set(element, make(element)));
+  };
+  look();
+  const watcher = new MutationObserver(look);
+  watcher.observe(content, { childList: true, subtree: true });
+  return () => { watcher.disconnect(); running.forEach(stop => stop()); };
+}
+
+/** A number that turns whenever the site changes it. It is watched, so nothing has to call anything. */
+function count(element) {
+  // Beside the real text, which stays the site's own and is what screen readers hear.
+  const wheels = document.createElement("span");
+  wheels.setAttribute("aria-hidden", "true");
+  const text = () => [...element.childNodes].filter(node => node !== wheels).map(node => node.textContent).join("").trim();
+  let last = text();
+  const settle = () => {
+    if (!wheels.isConnected) element.append(wheels);
+    const words = document.createRange();
+    words.setStart(element, 0);
+    words.setEndBefore(wheels);
+    const from = element.getBoundingClientRect(), to = words.getBoundingClientRect();
+    wheels.style.left = `${to.left - from.left - element.clientLeft}px`;
+    wheels.style.top = `${to.top - from.top - element.clientTop}px`;
+  };
+  element.classList.add("wa-counted");
+  rollNumber(wheels, last);
+  settle();
+  const watcher = new MutationObserver(() => {
+    const now = text();
+    if (now === last && wheels.isConnected) return;
+    if (now !== last) rollNumber(wheels, last = now);
+    settle();
+  });
+  watcher.observe(element, { childList: true, characterData: true, subtree: true });
+  return () => { watcher.disconnect(); wheels.remove(); element.classList.remove("wa-counted"); };
+}
+
+/** Paths in site.js are written as seen from site.js. */
+function placed(loader, base) {
+  if (!base) return loader;
+  const at = path => /^(data:|blob:|\s*<)/.test(path) ? path : new URL(path, base).href;
+  const out = { ...loader };
+  for (const key of ["image", "svg"]) if (out[key]) out[key] = at(out[key]);
+  for (const key of ["images", "assets"]) if (out[key]) out[key] = out[key].map(at);
+  return out;
+}
+
+/**
+ * Starts everything a site has, from one object. Call it once per full page load; it returns a clean-up.
+ *
+ *   start({
+ *     loader:  { indicator: "fill", exit: "lift", text: "Rye" },     leave out for none
+ *     hero:    { at: ".hero", shape: "spiral" },                      moving pictures, with a loader of their own
+ *     marks:   { "h1": "letters", ".cards": "each tumble" },          how things enter, first come first served
+ *     presses: { ".add": { fly: "img", to: ".bag" },                  what happens when something is pressed
+ *                "#sort": { rearrange: ".grid" },
+ *                ".billing button": { flip: ".price" },
+ *                ".card": { open: "dialog" },
+ *                ".theme": { theme: true } },
+ *     counts:  ".bag-count",                                          numbers that roll when they change
+ *     pages:   { exit: "blinds" },                                    sites of separate HTML pages
+ *   })
+ */
+function start(site = globalThis.waSite ?? {}, { content = document.body } = {}) {
+  globalThis.waSite = site;
+  const { loader, hero, marks = {}, presses = {}, counts, pages, base } = site;
+  const stops = [useMarks(marks), listen(presses)];
+  if (pages) linkPages(pages);
+  if (counts) stops.push(live(counts, content, count));
+
+  // A new address without a reload is the same visit: what comes is simply there.
+  let path = location.pathname;
+  const { pushState } = history;
+  const moved = () => { if (location.pathname !== path) { path = location.pathname; afterNavigation(); } };
+  history.pushState = function (...change) { pushState.apply(this, change); moved(); };
+  addEventListener("popstate", moved);
+  stops.push(() => { history.pushState = pushState; removeEventListener("popstate", moved); });
+
+  // A hero loads its own pictures, so there is no second loader in front of it.
+  if (hero) stops.push(live(hero.at ?? ".wa-hero", content, host => runHero(host, hero)));
+  if (loader && !hero) stops.push(runLoader({ content, ...placed(loader, base) }).stop);
+  else stops.push(startReveal(content));
+  return () => stops.reverse().forEach(stop => stop());
+}
+return { start };
+})();
+
+{
+const { clamp, span, glide, whenGlide, mix, readStyle, prefersLess } = kit_curves;
+const { letters, splitText } = kit_text;
+const { rollNumber } = kit_roll;
+const { useMarks, afterNavigation, startReveal, replay } = kit_reveal;
+const { openFrom } = kit_view;
+const { fitScreen, exits } = kit_exits;
+const { indicators } = kit_indicators;
+const { trackLoading, runLoader } = kit_loader;
+const { flyTo, rearrange, flipTo, openCard, comeIn, goOut, turnPage, linkPages } = kit_moves;
+const { silk, silkArea, follow, openPicture, picturesOf, runStage } = kit_stage;
+const { spiral } = kit_spiral;
+const { shapes, hero } = kit_gallery;
+const { headCode, headScript } = kit_head;
+const { start } = kit_start;
 // Turns a character ("springy", "heavy") and a site's colours into style.css. Runs in Node and in the studio.
 
 const moods = {
@@ -2338,7 +3861,7 @@ function contrast(a, b) {
 
 /**
  * options: mood, plus any of bg, ink, line, soft, font, weight, corner, bounce, speed, steep, travel, tilt, step,
- * and dark: { selector, bg, ink } for a second theme when the site has no colour variables to follow.
+ * and dark: { selector or media, bg, ink } for a second theme when the site has no colour variables to follow.
  */
 function makeStyle(options = {}) {
   const mood = moods[options.mood] ? options.mood : "springy";
@@ -2373,10 +3896,10 @@ ${colors(v)}${v.font ? `  --wa-font: ${v.font};\n` : ""}  --wa-weight: ${v.weigh
   }
 }
 `;
-  if (v.dark) css += `${v.dark.selector ?? '[data-theme="dark"]'} {\n${colors(v.dark)}}\n`;
+  if (v.dark?.media) css += `@media ${v.dark.media} {\n:root {\n${colors(v.dark)}}\n}\n`;
+  else if (v.dark) css += `${v.dark.selector ?? '[data-theme="dark"]'} {\n${colors(v.dark)}}\n`;
   return css;
 }
-
 // Makes original artwork and sounds from nothing but numbers. Runs in Node and in the studio.
 // Drawings use currentColor, so they take the site's own ink and follow its theme.
 
@@ -2620,7 +4143,6 @@ function sound(kind = "tap", { seed = 1, volume = .7 } = {}) {
   });
   return bytes;
 }
-
 {
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -2704,7 +4226,7 @@ $(".play").onclick = () => {
 };
 
 // Transitions
-function picks(name, list, first = list[0]) {
+function picks(name, list, first = list[0], changed) {
   state[name] = first;
   for (const value of list) {
     const button = Object.assign(document.createElement("button"), { type: "button", textContent: value });
@@ -2712,10 +4234,29 @@ function picks(name, list, first = list[0]) {
     button.onclick = () => {
       state[name] = value;
       $$(`[data-pick="${name}"] button`).forEach(other => other.setAttribute("aria-pressed", other === button));
+      changed?.();
     };
     $(`[data-pick="${name}"]`).append(button);
   }
 }
+
+// Heroes, with pictures drawn here in the colours chosen on the left
+let stopHero = () => {};
+function playHero() {
+  stopHero();
+  const cards = Array.from({ length: 12 }, (_, i) => {
+    const art = scene(scenes[i % scenes.length], { seed: 11 + i * 7, columns: 84, rows: 60 }), size = art.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+    const paper = `<rect width="100%" height="100%" fill="${i % 3 === 1 ? state.ink : state.bg}"/>${i % 3 === 1 ? "" : `<rect width="100%" height="100%" fill="${state.ink}" opacity=".12"/>`}`;
+    const svg = art.replace(/<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size[1]} ${size[2]}" width="840" height="600" color="${i % 3 === 1 ? state.bg : state.ink}">${paper}`);
+    return `<li><a href="#heroes"><img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="Drawn picture ${i + 1}"></a></li>`;
+  });
+  $(".heroBox").innerHTML = `<div class="wa-hero"><div class="wa-hero-words"><h2>Pictures that move together</h2><p>Your headline stays readable.</p></div><ul class="wa-pictures">${cards.join("")}</ul></div>`;
+  stopHero = hero($(".heroBox .wa-hero"), { shape: state.shape });
+}
+$(".heroBox").onclick = event => { if (event.target.closest("a")) event.preventDefault(); };
+picks("shape", ["spiral", ...Object.keys(shapes)], "spiral", playHero);
+$(".again").onclick = playHero;
+playHero();
 picks("how", ["flip", "spin", "toss", "slide"]);
 picks("open", ["flip", "spin", "grow"]);
 picks("kind", ["drop", "stamp", "swing", "rise", "tumble"]);
@@ -2880,12 +4421,14 @@ $$("[data-copy]").forEach(button => {
       if (options.image) options.image = "/your-picture.png";
       if (options.images) options.images = ["/one.png", "/two.png", "/three.png"];
       if (options.svg) options.svg = "/your-logo.svg";
-      text = `import { runLoader } from "./motion/loader.js";\n\nrunLoader(${JSON.stringify(options, null, 2).replace(/"(\w+)":/g, "$1:")});\n`;
+      text = `  // in motion/site.js\n  loader: ${JSON.stringify(options).replace(/"(\w+)":/g, " $1: ").replace(/}$/, " }")},\n`;
     }
+    if (button.dataset.copy === "hero") text = `  // in motion/site.js, in place of the loader\n  hero: { at: ".wa-hero", shape: "${state.shape}" },\n\n<!-- in the page, in place of its first section -->\n<section class="wa-hero">\n  <div class="wa-hero-words"><h1>Your headline</h1><p>One line under it.</p></div>\n  <ul class="wa-pictures">\n    <li><a href="/work/one"><img src="/one.webp" alt="What it shows"></a></li>\n    <!-- 6 to 14 of them -->\n  </ul>\n</section>\n`;
     try { await navigator.clipboard.writeText(text); tell("Copied"); } catch { tell("The browser blocked copying"); }
   };
 });
 
+}
 }</script>
 </body>
 </html>

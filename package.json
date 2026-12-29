@@ -1,0 +1,9 @@
+{
+  "name": "web-animation",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Finished motion for websites. Nothing to install: this file only tells Node that the scripts are modules.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" }
+}

@@ -1,112 +1,91 @@
 # React, Next.js and others
 
-The kit works on the page after it renders. Three things need care: server rendering, page
-changes inside the site, and text the framework updates.
-
-## Next.js (App Router)
-
-Copy the kit to `components/motion/`. In `app/layout.tsx`, put `suppressHydrationWarning` on
-`<html>` (the snippet adds a class before React starts) and the script from `head.html` in
-`<head>`:
-
-```tsx
-<html lang="en" suppressHydrationWarning>
-  <head><script dangerouslySetInnerHTML={{ __html: headScript }} /></head>
-  <body><Motion>{children}</Motion></body>
-</html>
+```
+node "SKILL/scripts/setup.mjs" <project> --page http://localhost:3000 --write
 ```
 
-Import `style.css` and `motion.css` after the site's own CSS. The wrapper:
+with the dev server running. The files go to `public/motion/` (`static/motion/` in SvelteKit), so no
+bundler touches them, and nothing is imported into the site's components. The site's own code stays
+as it is: presses, sorting and numbers are noticed from outside.
 
-```tsx
-"use client";
-import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { runLoader } from "./motion/loader";
-import { afterNavigation } from "./motion/reveal";
+| Project | What setup does | Left for you | Tried |
+|---|---|---|---|
+| Vite, Parcel with React, Vue or Svelte | everything, in `index.html` | nothing | React |
+| Next.js, App Router | `app/motion.tsx`, and `<Motion />` and four lines in `app/layout.tsx` | nothing, or the lines it prints if your layout is unusual | yes |
+| Next.js, `pages` folder | the files | the lines in `pages/_document`, the start in `pages/_app` | no |
+| SvelteKit | the files, and the lines in `src/app.html` | the start in `src/routes/+layout.svelte` | no |
+| Nuxt, Astro, Remix and others | the files | the lines and the start, below | no |
 
-export function Motion({ children }: { children: ReactNode }) {
-  const content = useRef<HTMLDivElement>(null);
-  const path = usePathname();
-  const first = useRef(path);
+"No" means written from how those frameworks work, not yet run on one. Film it with extra care, and
+tell the person.
 
-  useEffect(() => {
-    const loader = runLoader({ indicator: "pixels", exit: "tiles", image: "/me.webp", content: content.current! });
-    return () => loader.stop();
-  }, []);
+## Why there is a "start"
 
-  // Before the browser paints the new page, so nothing flickers or replays.
-  useLayoutEffect(() => {
-    if (path !== first.current) afterNavigation();
-  }, [path]);
+Frameworks that render on the server first send plain HTML and take it over a moment later. If
+something changes the page before that, they report a hydration error or throw the page away. So
+the script has `data-wait` and does nothing until the app calls it from an effect:
 
-  return <div ref={content}>{children}</div>;
+```js
+export function startMotion() {
+  let stop;
+  const begin = () => { stop = window.WebMotion?.start(); };
+  if (window.WebMotion) begin();
+  else addEventListener("wa:ready", begin, { once: true }); // the script may come later than the app
+  return () => { removeEventListener("wa:ready", begin); stop?.(); };
 }
 ```
 
-Put `Motion` in the layout, not in a page: a layout stays when the page changes, so the
-loader can't run twice and anything floating stays where it is. Without a loader, use
-`startReveal(content.current)` in the effect and return what it gives you.
+- **Next.js, App Router**: setup writes this as the `Motion` component. Keep it in the root layout. A
+  layout stays when the page changes, so the loader can't run twice.
+- **Next.js, `pages`**: `useEffect(startMotion, [])` in `pages/_app`.
+- **SvelteKit**: `onMount(startMotion)` in `src/routes/+layout.svelte`.
+- **Nuxt**: `plugins/motion.client.ts` with
+  `export default defineNuxtPlugin(app => { app.hook("app:mounted", () => { startMotion(); }); })`.
+- **Remix, React Router**: `useEffect(startMotion, [])` in the root component.
+- **Astro**: no start needed; it isn't taken over. Leave `data-wait` out. With `<ClientRouter />`, which
+  swaps the whole `<body>`, keep `data-wait` and run it for each page:
+  `document.addEventListener("astro:page-load", () => { const stop = startMotion(); document.addEventListener("astro:before-swap", stop, { once: true }); });`
 
-Check the installed Next version's own docs before writing, as its rules change.
+## The lines in `<head>`
 
-## Text and numbers in React
-
-`letters`, `words`, `flap` and `roll` replace the text inside the element. That is fine for
-fixed text. For text that changes, React and the kit would both edit the same nodes, so use
-another entrance on it, or for numbers:
-
-```tsx
-export function Rolling({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const text = value.toLocaleString("en");
-  const [html] = useState({ __html: text }); // React writes it once and then leaves it alone
-  useEffect(() => { rollNumber(ref.current!, text); }, [text]);
-  return <span ref={ref} dangerouslySetInnerHTML={html} />;
-}
+```html
+<script src="/motion/site.js"></script>
+<link rel="stylesheet" href="/motion/style.css">
+<link rel="stylesheet" href="/motion/motion.css">
+<script defer src="/motion/web-motion.js" data-wait></script>
 ```
 
-`openFrom` needs the change to be on the page when it returns: `openFrom(button, () => flushSync(() => setTheme(next)))`.
+`site.js` comes first and without `defer`: it hides what will enter before the first paint. In React,
+write `data-wait=""` and put `suppressHydrationWarning` on `<html>`, as `site.js` adds a class to it.
+In Astro add `is:inline` to both scripts. In Nuxt they go into `app.head` in `nuxt.config`. If the site is served
+from a folder (`basePath`, `base`), put that in front of `/motion/`.
 
-## Transitions in React
+## What works by itself
 
-`rearrange`, `flipTo` and `turnPage` compare the page before and after your change, so the
-change has to be on the page when the function returns. React waits by default; `flushSync`
-makes it do it now:
+- **Changing pages** with the router: what comes is simply there, and nothing replays. Fetched lists and
+  late widgets enter as they arrive.
+- **Lists React builds**: `rearrange` finds each item again by its key-like attributes, link, picture or text
+  ([site-file.md](site-file.md)). Give items a steady `key` (an id, never the index).
+- **`counts`** never touches the text React writes.
 
-```tsx
-import { flushSync } from "react-dom";
+## What needs care
 
-rearrange(list.current!, () => flushSync(() => setSort("price")));
-flipTo(plans.current!.children, () => flushSync(() => setYearly(true)));
-```
-
-Give list items a steady `key` (an id, never the index), or React fills the old elements with
-new text instead of moving them. An item that moves to a *different* list is made again by
-React, so it turns up there instead of travelling; keep both lists in one grid if it must travel.
-
-`openCard` moves nothing in the page: render the `<dialog>` always, set its content with
-`flushSync` first, then call it.
-
-With a router whose `push` returns at once (Next.js), wait for the new path before opening:
+- **`letters`, `words` and `flap` cut text into pieces.** Fine for fixed text. On text the app changes,
+  take another entrance, or the app and the kit edit the same nodes.
+- **`pages`** is for sites of separate HTML files. With a router use `turnPage`, and resolve when the new
+  page is there. `push` in Next.js returns at once, so wait for the path:
 
 ```tsx
 const arrived = useRef<(() => void) | null>(null);
-useEffect(() => { arrived.current?.(); arrived.current = null; }, [path]);
+useEffect(() => { arrived.current?.(); arrived.current = null; }, [usePathname()]);
 
-const go = (href: string, name: string) => turnPage(
+const go = (href: string, name: string) => window.WebMotion.turnPage(
   () => new Promise<void>(resolve => { arrived.current = resolve; router.push(href); setTimeout(resolve, 4000); }),
   { exit: "blinds", text: name },
 );
 ```
 
-`turnPage` already tells the entrances to stay put behind the cover.
-
-## Others
-
-- **Vue / Nuxt**: `onMounted` and `onUnmounted` in the root layout; `afterNavigation()` in `router.afterEach`, skipping the first.
-- **Svelte / SvelteKit**: `onMount` in `+layout.svelte` and return the stop function; `afterNavigation()` inside `onNavigate`.
-- **Astro**: a `<script>` in the layout. With the client router, call `afterNavigation()` on `astro:before-swap` and `startReveal()` on `astro:page-load`.
-- **Plain HTML, many pages**: every page is a full load. `once: "session"` keeps the loader to the first, and entrances play on each.
-
-New content is picked up by itself in all of them: fetched lists and late widgets enter as they arrive.
+- **Calling a transition yourself** (`WebMotion.rearrange`, `flipTo`, `openFrom`): the change has to be on the page
+  when the function returns, so wrap it: `rearrange(list, () => flushSync(() => setSort("price")))`.
+- **A strict content policy** (CSP) must allow scripts and styles from the site itself.
+- Speed on a dev server says little. Measure the built site: `check.mjs <address> --only pace`.

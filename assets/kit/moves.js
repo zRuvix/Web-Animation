@@ -118,7 +118,11 @@ export async function flyTo(element, target, { how = "flip" } = {}) {
   const [x, y] = mid(goal);
   const to = { left: x - from.width * size / 2, top: y - from.height * size / 2, width: from.width * size, height: from.height * size };
   const air = openAir(), copy = air.appendChild(picture(element, from));
-  const { frames, far } = flight(from, from, to, { steep, ...looks[how] ?? looks.flip });
+  // The arc stays on the screen: a bag at the very top leaves little room above it.
+  const look = looks[how] ?? looks.flip, [, high] = mid(from), way = y - high;
+  let rise = look.rise ?? Math.min(150, 26 + Math.hypot(x - mid(from)[0], way) * .2);
+  if (from.top > 0) for (let p = .1; p < .95; p += .1) rise = Math.min(rise, Math.max(0, (high + way * p - from.height * (1 + (size - 1) * p) / 2 - 6) / Math.sin(Math.PI * p)));
+  const { frames, far } = flight(from, from, to, { steep, ...look, rise });
   const duration = tripMs(far, speed);
   copy.animate({ opacity: [1, 1, 0], offset: [0, .9, 1] }, { duration, fill: "forwards" });
   await settled(copy.animate(frames, { duration, fill: "forwards" }));
@@ -126,6 +130,9 @@ export async function flyTo(element, target, { how = "flip" } = {}) {
   // The target gives a little as it catches.
   target.animate({ scale: [".86", "1"] }, { duration: 460 * speed, easing: spring });
 }
+
+/** What makes an item itself, for lists that are built again instead of moved. */
+const nameOf = item => item.dataset.key || item.dataset.id || item.id || item.querySelector("a[href]")?.href || item.querySelector("img")?.src || item.textContent.trim().replace(/\s+/g, " ").slice(0, 120);
 
 /** What items had before they were raised above the rest. */
 const lifts = new WeakMap();
@@ -153,6 +160,20 @@ export async function rearrange(containers, change, { how = "flip" } = {}) {
   before.forEach((_, item) => item.getAnimations().filter(animation => animation.id === "wa-move").forEach(animation => animation.cancel()));
 
   const now = items(), moves = [], over = [];
+  // This is their way in, so they don't get another entrance.
+  now.forEach(item => { item.dataset.waInstant = item.dataset.waOn = ""; });
+  // Built again from nothing? Then each new one takes the place of the old one it stands for.
+  if (now.length && !now.some(item => before.has(item))) {
+    const old = new Map([...before.keys()].map(item => [nameOf(item), item]));
+    now.forEach(item => {
+      const same = old.get(nameOf(item));
+      if (!same || !before.has(same)) return;
+      before.set(item, before.get(same));
+      home.set(item, home.get(same));
+      before.delete(same);
+      clones.delete(same);
+    });
+  }
   now.forEach(item => {
     const from = before.get(item), to = item.getBoundingClientRect();
     if (!from) return moves.push([item, [{ opacity: 0, transform: "perspective(700px) rotateX(-90deg)" }, { opacity: 1, transform: "perspective(700px)" }], 520, spring]);
@@ -249,7 +270,7 @@ export function openCard(card, panel, { how = "flip", onClosed } = {}) {
   const shape = how === "grow" ? { turns: 0, rise: 0, grow: 0 } : { turns: 1, axis: how === "spin" ? "Y" : "X", rise: 40, grow: .05 };
   let running = [], closing = null, air = null;
 
-  const show = () => { if (dialog) panel.showModal(); else panel.hidden = false; };
+  const show = () => { if (!dialog) panel.hidden = false; else if (!panel.open) panel.showModal(); };
   const hide = () => { if (dialog) panel.close(); else panel.hidden = true; };
 
   /** The card shows again, and has the keyboard focus back. */

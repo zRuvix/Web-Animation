@@ -1,6 +1,14 @@
 # Entrances and small touches
 
-`data-wa="kind"` on an element, or `data-wa-each="kind"` on a parent to give it to every child.
+Setup gives each kind of thing one that suits it. To change it, edit `marks` in `motion/site.js`:
+
+```js
+marks: { h1: "letters", ".intro p": "words", ".cards": "each tumble" },   // "each": every child, one after the other
+```
+
+The same in the page itself: `data-wa="letters"` on an element, `data-wa-each="tumble"` on a parent.
+Match the motion to what the thing is: a photo turns over, a banner stands up, a list row folds down,
+a number rolls. Neighbouring sections shouldn't all use the same one.
 
 ## Entrances
 
@@ -40,15 +48,14 @@ other by `--wa-step`. To hear about it: `element.addEventListener("wa:shown", â€
 | `wa-press` | gives a little when pressed |
 | `wa-swap` | the label rolls up to a second copy: `<a class="wa-swap"><span data-text="Work">Work</span></a>` |
 | `wa-under` | a line enters from the left and leaves to the right |
-| `rollNumber(element, "1,204")` | turns the wheels to a new number |
-| `openFrom(button, change)` | a new theme or view opens as a circle from the button. `change` must have updated the page when it returns |
-| `replay(element)` | plays an entrance again |
-
-`openFrom` finds the button correctly on phones, where the address bar shifts things.
+| `counts: ".bag-count"` in `site.js` | the number turns wheel by wheel whenever the site changes it |
+| `".theme": { theme: true }` in `presses` | the new theme opens as a circle from the button |
+| `WebMotion.replay(element)` | plays an entrance again |
 
 ## Add your own
 
-Write only the starting state, so it lands on whatever design is there:
+Write only the starting state, so it lands on whatever design is there. Put it in the site's own CSS
+and use its name in `marks` like any other:
 
 ```css
 @media (prefers-reduced-motion: no-preference) {

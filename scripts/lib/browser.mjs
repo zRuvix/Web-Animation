@@ -20,16 +20,22 @@ function findBrowser() {
   return found;
 }
 
-export async function openBrowser({ width = 1280, height = 800 } = {}) {
+export async function openBrowser({ width = 1280, height = 800, flags = [] } = {}) {
   if (typeof WebSocket === "undefined") throw new Error("This needs Node 22 or newer.");
   const profile = mkdtempSync(join(tmpdir(), "web-animation-"));
-  const child = spawn(findBrowser(), ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio", "--allow-file-access-from-files", `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
+  const child = spawn(findBrowser(), ["--headless=new",
+    // Nothing but the page: Edge would sign in, start extensions and open windows of its own.
+    "--disable-sync", "--disable-extensions", "--disable-component-extensions-with-background-pages", "--disable-default-apps", "--disable-background-networking",
+    // A page that is covered stops drawing.
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
+    "--disable-features=CalculateNativeWinOcclusion,msImplicitSignin,msForceBrowserSignIn,msEdgeWelcomePage", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio", "--allow-file-access-from-files", `--window-size=${width},${height}`, ...flags, "about:blank"], { stdio: "ignore" });
   let port;
   for (let i = 0; i < 150 && !port; i++) {
     await wait(100);
     try { port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; } catch { /* still starting */ }
   }
   if (!port) { child.kill(); throw new Error("The browser didn't start."); }
+  let closing = false;
 
   async function attach(target) {
     const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -43,7 +49,11 @@ export async function openBrowser({ width = 1280, height = 800 } = {}) {
       calls.delete(message.id);
       message.error ? reject(new Error(message.error.message)) : resolve(message.result);
     };
+    // A browser that goes away by itself never answers. Without this everything would end in silence.
+    const gone = () => new Error("The browser closed by itself.");
+    socket.onclose = () => { if (!closing) { calls.forEach(({ reject }) => reject(gone())); calls.clear(); } };
     const send = (method, params = {}) => new Promise((resolve, reject) => {
+      if (socket.readyState > 1 && !closing) return reject(gone());
       calls.set(++id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params }));
     });
@@ -58,8 +68,14 @@ export async function openBrowser({ width = 1280, height = 800 } = {}) {
     };
   }
   return {
-    page: async () => attach(await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json()),
+    async page() {
+      const page = await attach(await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json());
+      // It counts as looked at, whatever else opens in front of it.
+      await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+      return page;
+    },
     async close() {
+      closing = true;
       const gone = new Promise(resolve => child.once("exit", resolve));
       try { (await attach(await (await fetch(`http://127.0.0.1:${port}/json/version`)).json())).send("Browser.close").catch(() => {}); } catch { child.kill(); }
       await Promise.race([gone, wait(3000)]);
