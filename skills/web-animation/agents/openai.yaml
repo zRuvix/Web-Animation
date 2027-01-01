@@ -1,0 +1,4 @@
+interface:
+  display_name: "Web Animation"
+  short_description: "Add motion to websites and check the result"
+  default_prompt: "Use $web-animation to add motion that suits my website, respects reduced motion and preserves the layout."

@@ -1,0 +1,88 @@
+name: Web Animation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Verify standalone Studio and run browser tests
+        run: |
+          node scripts/bundle.mjs --studio
+          git diff --exit-code -- studio.html skills/web-animation/studio.html
+          npm test
+
+  installers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install from the checkout for six agents
+        env:
+          DISABLE_TELEMETRY: 1
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          npx --yes skills@1.13.1 add "$GITHUB_WORKSPACE" --skill web-animation --agent codex claude-code cursor github-copilot gemini-cli opencode --copy -y
+          for dest in .agents .claude; do
+            diff -qr "$GITHUB_WORKSPACE/skills/web-animation" "$dest/skills/web-animation"
+          done
+          node .agents/skills/web-animation/scripts/setup.mjs --kinds
+          node .claude/skills/web-animation/scripts/guide.mjs > guide.md
+          grep -q '^# Browser-native motion' guide.md
+      - name: Install published files with CodeBuddy
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          export SKILL_BASE_URL="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA"
+          npx --yes skill@1.0.2 skills/web-animation
+          diff -qr "$GITHUB_WORKSPACE/skills/web-animation" .codebuddy/skills/web-animation
+
+  release:
+    needs: [check, installers]
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Publish tested files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(jq -r .version package.json)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(git log -1 --format=%s | cut -d' ' -f2)" == "$tag" ]]
+          git archive --format=zip --prefix=web-animation/ -o Web-Animation.zip HEAD:skills/web-animation
+          unzip -t Web-Animation.zip
+          node scripts/guide.mjs > Web-Animation.md
+          test -s Web-Animation.md
+          gh release create "$tag" Web-Animation.zip Web-Animation.md studio.html \
+            --target "$GITHUB_SHA" --title "Web Animation $tag" --notes-file "releases/$tag.md"

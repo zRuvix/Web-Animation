@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0 (2027-01-02)
+
+Install Web Animation with `npx skills add zRuvix/Web-Animation --skill web-animation`.
+
+- **Web-Animation.zip** includes the complete agent skill, scripts, references and offline Studio.
+- **Web-Animation.md** works as a chat attachment with browser-native patterns and kit recipes.
+- **studio.html** opens directly in a browser for offline previews.
+
+The original repository CLI commands still work. For a manual installation, use the ZIP's `web-animation/` directory. The installable files now live in `skills/web-animation/` in the repository.
+
+Setup and style scans skip agent directories and nested skill packages. Browser tests cover preview, write, repeated setup, reduced motion and removal.
+
 ## 2.0.0 (2026-12-29)
 
 Adding motion to a site is now two commands: one looks at the site and sets it up, one films the

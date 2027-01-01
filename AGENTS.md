@@ -1,12 +1,10 @@
-# For any coding agent
+# Web Animation
 
-This folder adds motion to websites. The instructions are in [SKILL.md](SKILL.md): one command
-to set it up, one to film and check it. Read that file first. It is short, and the pages in
-`references/` are only for the cases it names.
+For work on a website, use [the skill](skills/web-animation/SKILL.md). Resolve bundled paths from `skills/web-animation/`. Use the browser-native patterns for code-only requests.
 
-Working on the kit itself, not on someone's site:
+## Maintaining the kit
 
-- `assets/kit/` is the source. `scripts/bundle.mjs` joins it; each file may only import those before it in `order`.
-- After a change in `assets/`, run `node scripts/bundle.mjs --studio`. Never edit `studio.html` by hand.
-- Check a change on a real page: `node scripts/setup.mjs <a test site> --write`, then `node scripts/check.mjs <its page>`, and look at the pictures.
-- No packages. Plain JavaScript and CSS that run as they are.
+- Keep the installable files in `skills/web-animation/` and the root commands working. Update the file list in `manifest.json` when adding or removing files.
+- The source is `skills/web-animation/assets/kit/`. Modules may only import earlier entries in the bundler's order. Keep the kit in plain JavaScript and CSS with no package dependencies.
+- After changing assets, run `node scripts/bundle.mjs --studio` from the repository root to rebuild both copies of Studio. Never edit the generated HTML by hand.
+- Run `npm test`. Try setup on a real test page, run the checker and inspect the filmstrips.
